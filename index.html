@@ -312,6 +312,25 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   nav.sisi a.menu.menu-catat { background: rgba(37,211,102,.16); color: #fff; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(37,211,102,.45); }
   nav.sisi a.menu.menu-catat svg { color: #4ade80; } nav.sisi a.menu.menu-catat:hover { background: rgba(37,211,102,.26); }
   .d-baris3.satu { grid-template-columns: 1fr; }
+  /* Kalender kegiatan (dashboard pegawai): angka = jumlah kegiatan */
+  .kal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .kal .kh { text-align: center; font-size: var(--t-xs); font-weight: 800; color: var(--n-500); padding: 2px 0 4px; }
+  .kal .kh.lb { color: var(--tinta-pink); }
+  .kal .kd { position: relative; aspect-ratio: 1 / .86; min-height: 40px; border-radius: var(--r-md); background: var(--n-25); box-shadow: inset 0 1px 2px rgba(35,48,77,.06);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums; }
+  .kal .kd .tg { font-size: var(--t-sm); font-weight: 700; color: var(--n-600); line-height: 1; }
+  .kal .kd.lb .tg { color: var(--tinta-pink); opacity: .75; }
+  .kal .kd.kosong { background: transparent; box-shadow: none; }
+  .kal .kd.ada { background: var(--n-0); box-shadow: var(--empuk-putih); }
+  .kal .kd .jm { min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--r-full); font-size: 12px; font-weight: 900; line-height: 20px; text-align: center;
+    color: #fff; background: linear-gradient(180deg, var(--biru-500), var(--biru-700)); box-shadow: 0 2px 0 var(--biru-900), inset 0 1px 0 rgba(255,255,255,.35); }
+  .kal .kd.l2 .jm { background: linear-gradient(180deg, #3DBE86, #17734F); box-shadow: 0 2px 0 #0f5539, inset 0 1px 0 rgba(255,255,255,.35); }
+  .kal .kd.l3 .jm { background: linear-gradient(180deg, #F4B43C, #A35200); box-shadow: 0 2px 0 #6e3700, inset 0 1px 0 rgba(255,255,255,.35); }
+  .kal .kd.hi { outline: 3px solid var(--biru-400); outline-offset: 1px; }
+  .kal .kd.hi .tg { color: var(--biru-700); font-weight: 900; }
+  .kal-ket { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--t-xs); font-weight: 700; color: var(--n-600); }
+  .kal-ket i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+  @media (max-width: 460px) { .kal { gap: 4px; } .kal .kd { min-height: 36px; border-radius: var(--r-sm); } .kal .kd .jm { min-width: 18px; height: 17px; line-height: 17px; font-size: 11px; padding: 0 4px; } }
   .pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; } .pb-grid .top { margin-bottom: 0; } .pb-grid > div:not(.top) { grid-column: 1 / -1; }
   .pim-only { display: none !important; } body.pim .pim-only { display: flex !important; } body.pim .menu-grup.pim-only { display: block !important; }
   body.pim .bawah-nav a.peg-only { display: none; }
@@ -430,7 +449,9 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
         <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kegiatan Terbaru</h3><p>Catatan terakhir Anda</p></div><span class="live" id="dLiveTag">Hari ini</span></div>
           <div id="dLive"></div><a class="lnk" href="#rekap">Lihat semua kegiatan →</a></div>
       </div>
-      <div class="d-baris3 satu">
+      <div class="d-baris3">
+        <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kalender Kegiatan</h3><p id="kalSub">Angka = jumlah kegiatan pada hari itu</p></div><span id="kalPill"></span></div>
+          <div class="kal" id="dKal"></div></div>
         <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kegiatan per Bidang</h3><p id="perBidangSub">Calon dokumen Bukti Dukung</p></div><a class="lnk" style="width:auto;margin:0;padding:0" href="#upload">Upload ›</a></div>
           <div class="pb-wrap"><div class="pb-donat" id="pbDonat"></div><div id="perBidang" class="pb-grid"></div></div></div>
       </div>
@@ -699,6 +720,13 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   <div class="aksi"><button class="btn" type="button" id="riTutup">Tutup</button><button class="btn utama" type="button" id="riSimpan" disabled>Simpan</button></div>
 </div></div>
 
+<div class="modal" id="mBidDok"><div class="isi form" role="dialog" aria-labelledby="bdJ" style="max-width:460px">
+  <h3 id="bdJ">Ubah bidang dokumen</h3>
+  <p id="bdNama" style="color:var(--teks2);margin:6px 0 12px;font-size:13px;word-break:break-all"></p>
+  <label for="bdPilih">Bidang yang benar</label><select id="bdPilih"></select>
+  <p id="bdBaru" style="font-size:13px;margin:10px 0 0;word-break:break-all"></p>
+  <div class="aksi"><button class="btn" type="button" id="bdBatal">Batal</button><button class="btn utama" type="button" id="bdSimpan">Simpan</button></div>
+</div></div>
 <div class="modal" id="mKonf"><div class="isi" role="alertdialog" style="max-width:420px">
   <h3 id="konfJ">Yakin?</h3><p id="konfT" style="color:var(--teks2);margin:6px 0 0;white-space:pre-line"></p>
   <div class="aksi"><button class="btn" id="konfBatal">Batal</button><button class="btn utama" id="konfYa" style="background:var(--merah);border-color:var(--merah)">Ya, lanjutkan</button></div>
@@ -813,6 +841,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       kpi(IKD.layers, '#fff3e6', '#ea580c', tanpaBd ? `<span class="tren turun">${tanpaBd} tanpa bidang</span>` : '<span class="tren netral">bidang</span>', fmtA(bds.length), 'Bidang dikerjakan', 'menjadi ' + nDok + ' dokumen Bukti Dukung', 'Kegiatan berbidang', ks.length ? Math.round((ks.length - tanpaBd) / ks.length * 100) : 0, 'linear-gradient(90deg,#f97316,#fb923c)', 'Calon dokumen', fmtA(nDok)) +
       kpi(IKD.cam, '#f1eafe', '#7c3aed', trenPill(K.foto, L.foto), fmtA(K.foto), 'Foto bukti dukung', (ks.length - tanpaFoto.length) + ' kegiatan memiliki foto', 'Kegiatan berfoto', pctFoto, 'linear-gradient(90deg,#7c3aed,#a855f7)', 'Bulan lalu', fmtA(L.foto));
     renderChart(ks, y, m, nHari, K.arsip);
+    renderKalender(ks, y, m, nHari, K.arsip);
     const per = {}; ks.forEach(k => per[k.tanggal] = (per[k.tanggal] || 0) + 1); const puncak = Math.max(0, ...Object.values(per));
     $('dMini').innerHTML = [[IKD.doc, '#eff6ff', '#1d63a6', fmtA(K.keg), 'Total kegiatan'], [IKD.kal, '#ecfdf3', '#059669', fmtA(K.isi.size), 'Hari terisi'],
       [IKD.bar, '#f5f0ff', '#7c3aed', K.isi.size ? String(Math.round(K.keg / K.isi.size * 10) / 10).replace('.', ',') : '0', 'Rata-rata/hari'], [IKD.tren, '#fff7ed', '#ea580c', fmtA(puncak), 'Puncak harian']]
@@ -853,6 +882,25 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       const [x1, y1] = titik(R, b), [x2, y2] = titik(R, e), [x3, y3] = titik(r, e), [x4, y4] = titik(r, b);
       if (e > b) s += `<path d="M${x1},${y1} A${R},${R} 0 ${besar} 1 ${x2},${y2} L${x3},${y3} A${r},${r} 0 ${besar} 0 ${x4},${y4} Z" fill="${d.w}"><title>${S.esc(d.l)}: ${d.n} (${Math.round(d.n / tot * 100)}%)</title></path>`; a0 = a1; });
     return `<svg viewBox="0 0 200 200" role="img" aria-label="Sebaran ${lbl} per bidang">${s}<circle cx="${C}" cy="${C}" r="${r - 2}" fill="#fff"/></svg><div class="pb-tengah"><b>${fmtA(tot)}</b><small>${lbl}</small></div>`;
+  }
+  /* Kalender bulan terpilih: hanya penanda, angka = jumlah kegiatan (termasuk yang sudah diarsipkan) */
+  function renderKalender(ks, y, m, nHari, arsip) {
+    const per = new Array(nHari).fill(0); ks.forEach(k => per[Number(k.tanggal.slice(8)) - 1]++); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
+    const hariIni = S.ymd(now), geser = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // Senin = kolom pertama
+    const NAMA = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    let h = NAMA.map((n, i) => `<div class="kh${i > 4 ? ' lb' : ''}" aria-hidden="true">${n}</div>`).join('');
+    for (let i = 0; i < geser; i++) h += '<div class="kd kosong" aria-hidden="true"></div>';
+    for (let d = 1; d <= nHari; d++) {
+      const v = per[d - 1], tgl = y + '-' + S.pad(m) + '-' + S.pad(d), w = new Date(y, m - 1, d).getDay(), lb = !w || w === 6;
+      const lvl = v >= 6 ? ' l3' : v >= 3 ? ' l2' : '';
+      h += `<div class="kd${v ? ' ada' + lvl : ''}${lb ? ' lb' : ''}${tgl === hariIni ? ' hi' : ''}" title="${S.esc(S.tglPanjang(tgl))}: ${v ? v + ' kegiatan' : 'belum ada kegiatan'}"><span class="tg">${d}</span>${v ? `<span class="jm">${v}</span>` : ''}</div>`;
+    }
+    const nAda = per.filter(Boolean).length;
+    $('dKal').innerHTML = h;
+    $('dKal').setAttribute('role', 'img'); $('dKal').setAttribute('aria-label', 'Kalender ' + S.namaBulan(ym) + ': ' + nAda + ' hari ada kegiatan');
+    $('kalSub').textContent = S.namaBulan(ym) + ' · angka = jumlah kegiatan pada hari itu';
+    $('kalPill').innerHTML = `<span class="pill-hijau" style="background:var(--pas-biru);color:var(--tinta-biru)">${nAda} hari ada kegiatan</span>`;
+    if (!$('kalKet')) $('dKal').insertAdjacentHTML('afterend', '<div class="kal-ket" id="kalKet"><span><i style="background:linear-gradient(180deg,#4F80E0,#2F5DB8)"></i>1–2 kegiatan</span><span><i style="background:linear-gradient(180deg,#3DBE86,#17734F)"></i>3–5 kegiatan</span><span><i style="background:linear-gradient(180deg,#F4B43C,#A35200)"></i>6 kegiatan atau lebih</span><span><i style="background:#fff;outline:2px solid #6E9BEA"></i>hari ini</span></div>');
   }
   function renderChart(ks, y, m, nHari, arsip) {
     const per = new Array(nHari).fill(0); ks.forEach(k => per[Number(k.tanggal.slice(8)) - 1]++); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
@@ -1327,12 +1375,45 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   /* Dokumen tambahan "Nama (2).docx" yang dokumen pertamanya (RK, bidang & periode sama) ada di Drive */
   const induk = d => { const m = (d.nama || '').match(/^(.*) \(\d+\)\.docx$/); if (!m || !d.driveId) return null;
     return dokumen.find(x => x.id !== d.id && x.driveId && x.nama === m[1] + '.docx' && (x.periode || '') === (d.periode || '') && (x.bidang || '') === (d.bidang || '')) || null; };
+  /* Ubah bidang dokumen yang sudah diarsipkan: nama file di Drive & di aplikasi ikut berganti.
+     Bila dokumen dengan bidang, RK & periode yang sama sudah ada, dokumen ini diberi nomor "(n)" sehingga tombol Gabungkan muncul. */
+  let bdDok = null;
+  const namaBidangBaru = (d, bd) => {
+    const awal = bersihFile(d.bidang || '', 40) + '_'; let sisa = (d.nama || '').replace(/ \(\d+\)\.docx$/, '.docx');
+    sisa = d.bidang && sisa.startsWith(awal) ? sisa.slice(awal.length) : sisa.replace(/^[^_]*_/, '');
+    const dasar = bersihFile(bd, 40) + '_' + sisa.replace(/\.docx$/, '');
+    const sama = dokumen.filter(x => x.id !== d.id && (x.periode || '') === (d.periode || '') && (x.nama === dasar + '.docx' || (x.nama || '').startsWith(dasar + ' (')));
+    if (!sama.length) return dasar + '.docx';
+    let n = 2; while (sama.some(x => x.nama === dasar + ' (' + n + ').docx')) n++; return dasar + ' (' + n + ').docx';
+  };
+  function bukaBidangDok(id) {
+    const d = dokumen.find(x => x.id === id); if (!d) return; bdDok = d;
+    $('bdNama').textContent = d.nama + ' · ' + (d.periode || '');
+    $('bdPilih').innerHTML = S.bidangDari(d.bidang).map(b => `<option>${S.esc(b)}</option>`).join(''); $('bdPilih').value = d.bidang || S.BIDANG[0];
+    $('bdPilih').onchange(); $('mBidDok').classList.add('on');
+  }
+  $('bdPilih').onchange = () => { const d = bdDok; if (!d) return; const bd = $('bdPilih').value;
+    if (bd === d.bidang) { $('bdBaru').innerHTML = '<span style="color:var(--teks2)">Pilih bidang yang benar.</span>'; $('bdSimpan').disabled = true; return; }
+    const nm = namaBidangBaru(d, bd); $('bdSimpan').disabled = false;
+    $('bdBaru').innerHTML = 'Nama baru: <b>' + S.esc(nm) + '</b>' + (/ \(\d+\)\.docx$/.test(nm) ? '<br><span style="color:#0b6b3a">↪ Dokumen bidang ' + S.esc(bd) + ' dengan RK & periode yang sama sudah ada — setelah disimpan, tekan <b>Gabungkan</b> untuk menyatukannya.</span>' : ''); };
+  $('bdBatal').onclick = () => $('mBidDok').classList.remove('on');
+  $('bdSimpan').onclick = async () => {
+    const d = bdDok, bd = $('bdPilih').value; if (!d || bd === d.bidang) return;
+    const nm = namaBidangBaru(d, bd); $('bdSimpan').disabled = true; const sb = S.sibuk('Mengganti nama dokumen di Google Drive…');
+    try {
+      if (d.driveId) await S.drive(driveCfg.url, 'ganti_nama', { id: d.driveId, nama: nm });
+      const d2 = Object.assign({}, d, { bidang: bd, nama: nm }); await S.put('dokumen', d2);
+      dokumen = dokumen.map(x => x.id === d.id ? d2 : x); $('mBidDok').classList.remove('on'); renderDrive();
+      S.toast('Bidang diganti menjadi ' + bd + (induk(d2) ? ' — tekan Gabungkan untuk menyatukan dengan ' + induk(d2).nama : ''), 5000);
+    } catch (x) { S.toast(/tidak dikenal/i.test(x.message) ? 'Apps Script Google Drive belum diperbarui (perintah ganti nama belum ada). Minta admin memasang TAMBAHAN-GABUNG-RK.gs terbaru lalu Deploy versi baru.' : 'Gagal mengganti bidang: ' + (x.message || x), 8000); }
+    finally { sb.selesai(); $('bdSimpan').disabled = false; }
+  };
   function renderDrive() {
     const box = $('driveDaftar');
     if (!adaDrive()) { box.innerHTML = '<div class="kosong">Penyimpanan Google Drive belum diaktifkan oleh admin. Dokumen tetap bisa diunduh langsung.</div>'; $('btnSalinSemua').hidden = true; return; }
     $('btnSalinSemua').hidden = !dokumen.length;
     box.innerHTML = dokumen.length ? '<div class="tabel-wrap"><table class="t"><thead><tr><th>Periode</th><th>Bidang</th><th>Dokumen</th><th>Disimpan</th><th></th></tr></thead><tbody>' +
-      dokumen.map(d => `<tr><td style="white-space:nowrap">${S.esc(d.periode || '')}</td><td>${S.esc(d.bidang || '')}</td><td style="word-break:break-all"><a href="${S.esc(d.url)}" target="_blank" rel="noopener">${S.esc(d.nama)}</a></td>
+      dokumen.map(d => `<tr><td style="white-space:nowrap">${S.esc(d.periode || '')}</td><td style="white-space:nowrap">${S.esc(d.bidang || '—')}<button type="button" class="ikon" data-bidangdok="${S.esc(d.id)}" title="Ubah bidang dokumen ini" aria-label="Ubah bidang dokumen ini" style="width:28px;height:28px;vertical-align:middle;margin-left:2px"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></td><td style="word-break:break-all"><a href="${S.esc(d.url)}" target="_blank" rel="noopener">${S.esc(d.nama)}</a></td>
         <td style="white-space:nowrap;color:var(--teks2);font-size:12.5px">${d.dibuat ? S.esc(new Date(d.dibuat).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : ''}</td>
         <td style="white-space:nowrap;text-align:right"><a class="btn kecil" href="${S.esc(d.url)}" target="_blank" rel="noopener">Buka</a> <button class="btn kecil" type="button" data-salin="${S.esc(d.id)}">Salin link</button> ${induk(d) ? `<button class="btn kecil" type="button" data-gabungdok="${S.esc(d.id)}" style="color:#0b6b3a" title="Gabungkan isi dokumen ini ke ${S.esc(induk(d).nama)} lalu hapus dokumen ini">Gabungkan</button> ` : ''}<button class="ikon hapus" type="button" data-hapusdok="${S.esc(d.id)}" title="Hapus dari Drive" aria-label="Hapus dari Drive"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`).join('') + '</tbody></table></div>'
       : '<div class="kosong">Belum ada dokumen yang disimpan ke Google Drive. Klik “☁ Simpan &amp; arsipkan” pada daftar di atas.</div>';
@@ -1404,6 +1485,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   $('driveKartu').addEventListener('click', async e => {
     const sl = e.target.closest('[data-salin]'); if (sl) { const d = dokumen.find(x => x.id === sl.dataset.salin); if (d) salin(d.url); return; }
     if (e.target.closest('#btnSalinSemua')) { salin(dokumen.map(d => d.nama.replace(/\.docx$/, '') + ': ' + d.url).join('\n')); return; }
+    const ub = e.target.closest('[data-bidangdok]'); if (ub) { bukaBidangDok(ub.dataset.bidangdok); return; }
     const gb = e.target.closest('[data-gabungdok]');
     if (gb) {
       const d = dokumen.find(x => x.id === gb.dataset.gabungdok), u = d && induk(d); if (!u) return;
