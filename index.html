@@ -313,7 +313,8 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   nav.sisi a.menu.menu-catat svg { color: #4ade80; } nav.sisi a.menu.menu-catat:hover { background: rgba(37,211,102,.26); }
   .d-baris3.satu { grid-template-columns: 1fr; }
   /* Kalender kegiatan (dashboard pegawai): angka = jumlah kegiatan */
-  .kal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .d-baris3 > * { min-width: 0; }
+  .kal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .kal .kh { text-align: center; font-size: var(--t-xs); font-weight: 800; color: var(--n-500); padding: 2px 0 4px; }
   .kal .kh.lb { color: var(--tinta-pink); }
   .kal .kd { position: relative; aspect-ratio: 1 / .86; min-height: 40px; border-radius: var(--r-md); background: var(--n-25); box-shadow: inset 0 1px 2px rgba(35,48,77,.06);
@@ -330,7 +331,8 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   .kal .kd.hi .tg { color: var(--biru-700); font-weight: 900; }
   .kal-ket { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--t-xs); font-weight: 700; color: var(--n-600); }
   .kal-ket i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
-  @media (max-width: 460px) { .kal { gap: 4px; } .kal .kd { min-height: 36px; border-radius: var(--r-sm); } .kal .kd .jm { min-width: 18px; height: 17px; line-height: 17px; font-size: 11px; padding: 0 4px; } }
+  .d-kep:has(#kalPill) { flex-wrap: wrap; row-gap: 8px; }
+  @media (max-width: 460px) { .kal { gap: 4px; } .kal .kd { aspect-ratio: auto; min-height: 44px; border-radius: var(--r-sm); } .kal .kd .jm { min-width: 18px; height: 17px; line-height: 17px; font-size: 11px; padding: 0 4px; } }
   .pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; } .pb-grid .top { margin-bottom: 0; } .pb-grid > div:not(.top) { grid-column: 1 / -1; }
   .pim-only { display: none !important; } body.pim .pim-only { display: flex !important; } body.pim .menu-grup.pim-only { display: block !important; }
   body.pim .bawah-nav a.peg-only { display: none; }
@@ -1405,7 +1407,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       const d2 = Object.assign({}, d, { bidang: bd, nama: nm }); await S.put('dokumen', d2);
       dokumen = dokumen.map(x => x.id === d.id ? d2 : x); $('mBidDok').classList.remove('on'); renderDrive();
       S.toast('Bidang diganti menjadi ' + bd + (induk(d2) ? ' — tekan Gabungkan untuk menyatukan dengan ' + induk(d2).nama : ''), 5000);
-    } catch (x) { S.toast(/tidak dikenal/i.test(x.message) ? 'Apps Script Google Drive belum diperbarui (perintah ganti nama belum ada). Minta admin memasang TAMBAHAN-GABUNG-RK.gs terbaru lalu Deploy versi baru.' : 'Gagal mengganti bidang: ' + (x.message || x), 8000); }
+    } catch (x) { S.toast(/tidak dikenal/i.test(x.message) ? 'Apps Script Google Drive belum diperbarui (perintah ganti nama belum ada). Minta admin memasang Code.gs terbaru lalu Deploy versi baru.' : 'Gagal mengganti bidang: ' + (x.message || x), 8000); }
     finally { sb.selesai(); $('bdSimpan').disabled = false; }
   };
   function renderDrive() {
@@ -1449,6 +1451,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       try { lama = await S.drive(driveCfg.url, 'ambil', { id: d1.driveId }); }
       catch (e) {
         if (/tidak dikenal/i.test(e.message)) S.toast('Apps Script Google Drive belum diperbarui untuk penggabungan — dokumen disimpan terpisah. Minta admin memasang Code.gs terbaru.', 7000);
+        else if (/bukan milik/i.test(e.message)) S.toast('Dokumen ' + d1.nama + ' ada di folder Drive lama (nama/gelar berbeda) — dokumen disimpan terpisah. Minta admin memasang Code.gs terbaru.', 7000);
         else if (!/not found|tidak ditemukan|No item|dihapus|sampah/i.test(e.message)) throw new Error('Gagal membuka dokumen lama di Drive (' + d1.nama + '): ' + e.message + '. Data tidak dihapus.');
       }
       if (lama && lama.data) {
@@ -1504,7 +1507,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
         await S.del('dokumen', d.id);
         dokumen = [u2].concat(dokumen.filter(x => x.id !== u.id && x.id !== d.id)); renderDrive();
         S.toast('Digabung ke ' + u2.nama + (g.baru.length ? ' · ' + g.baru.length + ' IKI baru di halaman baru' : ''), 5000);
-      } catch (x) { S.toast(/tidak dikenal/i.test(x.message) ? 'Apps Script Google Drive belum diperbarui (perintah gabung belum ada). Minta admin memasang TAMBAHAN-GABUNG-RK.gs lalu Deploy versi baru.' : 'Gagal menggabungkan: ' + (x.message || x), 8000); }
+      } catch (x) { S.toast(/tidak dikenal/i.test(x.message) ? 'Apps Script Google Drive belum diperbarui (perintah gabung belum ada). Minta admin memasang Code.gs terbaru lalu Deploy versi baru.' : 'Gagal menggabungkan: ' + (x.message || x), 8000); }
       finally { sb.selesai(); }
       return;
     }

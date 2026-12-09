@@ -1,0 +1,21 @@
+SAKTI — PAKET PERBAIKAN LENGKAP (9 Desember 2026)
+=================================================
+Unggah SEMUA berkas di paket ini ke GitHub (dan hosting lain bila dipakai), menimpa yang lama.
+Folder img/, icons/, fonts/, vendor/ tidak berubah — tidak perlu diunggah ulang.
+
+Sudah termasuk semua perbaikan sebelumnya:
+ 1. Gabung RK: dokumen dengan RK sama digabung ke dokumen pertama di Drive
+    (IKI sama -> masuk tabel IKI itu, nomor melanjutkan; IKI berbeda -> halaman baru).
+ 2. Tombol "Gabungkan" untuk file "(2)" yang sudah telanjur ada.
+ 3. Ubah bidang dokumen yang sudah diarsipkan (ikon pensil di kolom Bidang).
+ 4. Bidang otomatis mengikuti RK yang dipilih (Catat Kegiatan, Rekap, jendela ubah kegiatan).
+ 5. Kalender Kegiatan di Dashboard pegawai (+ perbaikan tampilan terpotong di HP).
+ 6. Dokumen di folder Drive lama (nama/gelar berubah) tetap dikenali milik pegawai.
+
+Apps Script (Google Drive):
+ - SUDAH DIPERBAIKI & DITERAPKAN langsung di akun bpskotakendari.26 (Versi 10, 9 Des 2026 09.08).
+   Penyebab file "(2)": blok tambahan sebelumnya tertempel DI DALAM blok 'hapus', sehingga
+   perintah ambil / perbarui / ganti_nama tidak pernah jalan.
+ - google-apps-script/Code.gs di paket ini = salinan cadangan versi yang benar (kunci & ID folder
+   dikosongkan karena repo GitHub publik). JANGAN ditempel ke Apps Script — yang terpasang sudah benar.
+ - Hapus dari GitHub: google-apps-script/TAMBAHAN-GABUNG-RK.gs (sudah tidak dipakai).
