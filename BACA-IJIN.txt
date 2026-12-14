@@ -1,0 +1,20 @@
+SAKTI — FITUR IJIN / CUTI (14 Desember 2026)
+============================================
+LANGKAH 1 — Database (sekali saja, ±1 menit)
+  1. Buka supabase.com → login → proyek SAKTI → menu "SQL Editor" → New query.
+  2. Salin SELURUH isi tambah-ijin.sql, tempel, lalu klik "Run".
+  3. Muncul "Success. No rows returned" = selesai.
+  SQL ini HANYA membuat tabel baru "ijin". Tabel kegiatan, rk, dokumen, dll. TIDAK diubah;
+  data yang sudah dimasukkan pegawai tetap utuh. Aman bila tidak sengaja dijalankan dua kali.
+
+LANGKAH 2 — Aplikasi
+  Unggah ke GitHub (menimpa yang lama): index.html, input.html, common.js, ijin.js (BARU), sw.js, setup.sql, tambah-ijin.sql
+  Urutan langkah 1 & 2 bebas: bila aplikasi diunggah lebih dulu, semua menu tetap berjalan normal,
+  hanya fitur ijin/cuti menampilkan pesan "belum aktif" sampai langkah 1 dijalankan.
+
+Cara pakai
+  - Dashboard → kartu Kalender Kegiatan: ketuk tanggal (atau tombol "+ Ijin / Cuti") → pilih
+    Ijin/Sakit, Cuti, atau Lainnya → tanggal mulai–sampai → keterangan (opsional) → Simpan.
+    Ketuk tanggal yang sudah bertanda untuk mengubah / menghapus (Hapus ditekan 2x).
+  - Catat Kegiatan: ikon payung di atas (atau menu ⋮ → Ijin / Cuti). Ijin tampil di linimasa.
+  - Hari ijin/cuti (Senin–Jumat) dikeluarkan dari "Hari kerja terisi" dan "Hari kerja belum terisi".

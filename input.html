@@ -40,6 +40,8 @@
   #chat { flex: 1; overflow-y: auto; padding: 10px 12px 14px; background-color: var(--bg);
     background-image: radial-gradient(rgba(0,0,0,.035) 1px, transparent 1.5px), radial-gradient(rgba(0,0,0,.025) 1px, transparent 1.5px);
     background-size: 26px 26px, 26px 26px; background-position: 0 0, 13px 13px; overscroll-behavior: contain; }
+  .ij-chip { display: block; margin: 6px auto 10px; max-width: 90%; text-align: center; font: inherit; font-size: 13px; color: var(--ij-tn); background: var(--ij-bg); border: 0; border-radius: 14px; padding: 8px 14px; cursor: pointer; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+  .ij-chip small { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
   .tgl-chip { position: sticky; top: 4px; z-index: 2; margin: 10px auto; width: max-content; max-width: 90%; background: #fff; color: #54656f; font-size: 12.5px; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
   .info { margin: 10px auto 14px; max-width: 420px; background: #ffeecd; color: #54656f; font-size: 13px; line-height: 1.45; padding: 8px 12px; border-radius: 8px; text-align: center; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
   .gel { position: relative; margin: 2px 0 2px auto; width: fit-content; max-width: min(82%, 520px); background: var(--gel); border-radius: 8px; padding: 6px 8px 8px 9px; box-shadow: 0 1px .5px rgba(11,20,26,.13); cursor: pointer; animation: muncul .18s ease-out; display: flow-root; }
@@ -127,6 +129,7 @@
   <div class="judul"><b>Catatan Kegiatan</b><small id="sub">memuat…</small></div>
   <button class="ikon-btn" id="pasang" title="Pasang aplikasi" aria-label="Pasang aplikasi"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></button>
   <button class="ikon-btn" id="btnExcel" title="Input banyak dari Excel" aria-label="Input banyak dari Excel"><svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM9 17H6v-2h3v2zm0-4H6v-2h3v2zm0-4H6V7h3v2zm9 8h-7v-2h7v2zm0-4h-7v-2h7v2zm0-4h-7V7h7v2z"/></svg></button>
+  <button class="ikon-btn" id="btnIjin" title="Ijin / Cuti" aria-label="Catat ijin atau cuti"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-10 10h9v7.5a1.5 1.5 0 0 1-3 0V19H6v.5a3.5 3.5 0 0 0 7 0V12h9A10 10 0 0 0 12 2z"/></svg></button>
   <button class="ikon-btn" id="btnTgl" title="Catat untuk tanggal lain" aria-label="Pilih tanggal"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg></button>
   <a class="ikon-btn ikon-kuis" href="kuis.html" data-kuis-menu hidden title="Ikut Kuis BerAKHLAK" aria-label="Ikut Kuis BerAKHLAK"><svg viewBox="0 0 24 24"><path d="M21 6H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5zm3-3a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5z"/></svg></a>
   <button class="ikon-btn" id="btnMenu" title="Menu" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
@@ -136,6 +139,7 @@
   <div class="ma-akun"><b id="maNama">—</b><small id="maNip"></small></div>
   <a role="menuitem" href="index.html"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>Buka Dashboard</a>
   <a role="menuitem" href="kuis.html" data-kuis-menu hidden><svg viewBox="0 0 24 24"><path d="M21 6H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5zm3-3a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5z"/></svg>Ikut Kuis BerAKHLAK <span class="skp-live">LIVE</span></a>
+  <button type="button" role="menuitem" id="maIjin"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-10 10h9v7.5a1.5 1.5 0 0 1-3 0V19H6v.5a3.5 3.5 0 0 0 7 0V12h9A10 10 0 0 0 12 2z"/></svg>Ijin / Cuti</button>
   <a role="menuitem" href="index.html#pengingat"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>Pengingat catat kegiatan</a>
   <a role="menuitem" href="index.html#profil"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Profil &amp; ganti password</a>
   <a role="menuitem" href="index.html#saran"><svg viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zm3-20a7 7 0 0 0-4 12.74V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 1zm2.85 11.1-.85.6V15h-4v-2.3l-.85-.6A5 5 0 1 1 14.85 12.1z"/></svg>Saran untuk pengembang</a>
@@ -189,10 +193,11 @@
 <script src="common.js"></script>
 <script src="excel.js"></script>
 <script src="rkpicker.js"></script>
+<script src="ijin.js"></script>
 <script>
 (function () {
   const S = window.SKP, $ = id => document.getElementById(id);
-  let rhkList = [], kegiatan = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], editing = null;
+  let rhkList = [], kegiatan = [], ijinList = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], editing = null;
   const fotoCache = new Map();
 
   let rkPerBidang = {};
@@ -200,7 +205,7 @@
   const simpanPref = () => { try { localStorage.setItem('skp-input-pref', JSON.stringify({ bidang: pilihBidang, rk: rkPerBidang })); } catch (e) { } };
 
   async function muat() {
-    [kegiatan, profil, rhkList] = await Promise.all([S.list('kegiatan'), S.profil(), S.list('rhk').catch(() => [])]);
+    [kegiatan, profil, rhkList, ijinList] = await Promise.all([S.list('kegiatan'), S.profil(), S.list('rhk').catch(() => []), S.list('ijin').catch(() => [])]);
     rhkList.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
     rhkList.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
     if (!pilihBidang || !S.BIDANG.includes(pilihBidang)) pilihBidang = S.BIDANG.find(b => (profil.unit || '').toLowerCase().includes(b.toLowerCase())) || null;
@@ -285,10 +290,14 @@
     const rmap = {}; rhkList.forEach((r, i) => rmap[r.id] = { r, i });
     let html = '<div class="info">📒 Catat kegiatan seperti mengirim pesan WhatsApp. Pilih <b>bidang</b> di atas kolom ketik — kegiatan tiap bidang menjadi satu dokumen Bukti Dukung. Banyak kegiatan sekaligus? Ketuk ikon tabel ▦ di atas untuk impor dari Excel, lampirkan foto bukti dengan 📎 atau 📷' + (matchMedia('(pointer:fine)').matches ? ', atau langsung <b>tempel screenshot dengan Ctrl+V</b>' : '') + ', dan ketuk pesan untuk mengubah atau menghapus.</div>';
     let last = null, lastTs = 0;
-    const show = list.slice(-400);
+    // ijin/cuti tampil di linimasa pada tanggal mulainya (data dari tabel "ijin", bukan kegiatan)
+    const show = list.slice(-400).concat(ijinList.filter(ij => !list.length || ij.selesai >= list[Math.max(0, list.length - 400)].tanggal).map(ij => ({ tanggal: ij.mulai, ij })))
+      .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || (a.ij ? -1 : b.ij ? 1 : 0));
     for (const k of show) {
       let ekor = false;
       if (k.tanggal !== last) { html += `<div class="tgl-chip">${S.esc(S.labelHari(k.tanggal))}</div>`; last = k.tanggal; ekor = true; }
+      if (k.ij) { const J = SKPIjin.JENIS[k.ij.jenis] || SKPIjin.JENIS.lainnya;
+        html += `<button type="button" class="ij-chip" data-ijid="${S.esc(k.ij.id)}" style="--ij-bg:${J.bg};--ij-tn:${J.tinta}"><b>${J.label}</b> · ${S.esc(SKPIjin.rentang(k.ij))}${k.ij.ket ? `<small>${S.esc(k.ij.ket)}</small>` : ''}</button>`; continue; }
       else if ((k.dibuat || 0) - lastTs > 5 * 60000) ekor = true;
       lastTs = k.dibuat || 0;
       const rr = k.rhkId && rmap[k.rhkId];
@@ -448,6 +457,11 @@
   let masuk = false;
   const segarkan = () => { if (masuk && !$('lapisEdit').classList.contains('on')) muat().catch(e => S.toast(e.message)); };
   S.onChange(segarkan);
+  // Ijin / Cuti (tabel terpisah "ijin")
+  const segarIjin = async () => { try { ijinList = await S.list('ijin'); } catch (e) { } renderChat(); };
+  $('btnIjin').onclick = () => SKPIjin.daftar({ list: ijinList, onSelesai: segarIjin });
+  $('maIjin').onclick = () => { tutupMenu(); SKPIjin.daftar({ list: ijinList, onSelesai: segarIjin }); };
+  $('chat').addEventListener('click', e => { const b = e.target.closest('[data-ijid]'); if (b) SKPIjin.buka({ ijin: ijinList.find(x => x.id === b.dataset.ijid), onSelesai: segarIjin }); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) segarkan(); });
   S.registerSW();
   /* Tinggi aplikasi = area layar yang benar-benar terlihat (di sebagian HP Android, 100dvh ikut menghitung

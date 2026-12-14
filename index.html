@@ -328,6 +328,16 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   .kal .kd.l2 .jm { background: linear-gradient(180deg, #3DBE86, #17734F); box-shadow: 0 2px 0 #0f5539, inset 0 1px 0 rgba(255,255,255,.35); }
   .kal .kd.l3 .jm { background: linear-gradient(180deg, #F4B43C, #A35200); box-shadow: 0 2px 0 #6e3700, inset 0 1px 0 rgba(255,255,255,.35); }
   .kal .kd.hi { outline: 3px solid var(--biru-400); outline-offset: 1px; }
+  .kal button.kd { font: inherit; border: 0; padding: 0; cursor: pointer; color: inherit; }
+  .kal button.kd:hover { box-shadow: 0 0 0 2px var(--biru-100), var(--empuk-putih); }
+  .kal .kd.ij { background: var(--ij-bg) !important; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ij-tn) 35%, transparent); }
+  .kal .kd.ij .tg { color: var(--ij-tn); }
+  .kal .kd .ijl { font-size: 10px; font-weight: 900; color: var(--ij-tn); line-height: 1; }
+  #kalPill { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .kal-ij { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .kal-ij:empty { display: none; }
+  .kal-ij-i { display: flex; gap: 8px; align-items: center; text-align: left; font: inherit; font-size: 13px; font-weight: 700; color: var(--n-800); border: 0; border-radius: var(--r-md); background: var(--n-25); padding: 7px 10px; cursor: pointer; }
+  .kal-ij-i:hover { background: var(--biru-50); }
   .kal .kd.hi .tg { color: var(--biru-700); font-weight: 900; }
   .kal-ket { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--t-xs); font-weight: 700; color: var(--n-600); }
   .kal-ket i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
@@ -452,7 +462,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
           <div id="dLive"></div><a class="lnk" href="#rekap">Lihat semua kegiatan →</a></div>
       </div>
       <div class="d-baris3">
-        <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kalender Kegiatan</h3><p id="kalSub">Angka = jumlah kegiatan pada hari itu</p></div><span id="kalPill"></span></div>
+        <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kalender Kegiatan</h3><p id="kalSub">Angka = jumlah kegiatan pada hari itu · ketuk tanggal untuk mencatat ijin/cuti</p></div><span id="kalPill"></span></div>
           <div class="kal" id="dKal"></div></div>
         <div class="d-kartu d-pad"><div class="d-kep"><div><h3>Kegiatan per Bidang</h3><p id="perBidangSub">Calon dokumen Bukti Dukung</p></div><a class="lnk" style="width:auto;margin:0;padding:0" href="#upload">Upload ›</a></div>
           <div class="pb-wrap"><div class="pb-donat" id="pbDonat"></div><div id="perBidang" class="pb-grid"></div></div></div>
@@ -742,12 +752,13 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
 <script src="excel.js"></script>
 <script src="rkpicker.js"></script>
 <script src="dinas.js"></script>
+<script src="ijin.js"></script>
 <script>
 (function () {
   const S = window.SKP, $ = id => document.getElementById(id);
   const now = new Date();
   let ym = S.ymd(now).slice(0, 7);
-  let kegiatan = [], ringkas = [], rhkList = [], profil = {}, kop = null, driveCfg = null, dokumen = [], templateBuf = null, masuk = false;
+  let kegiatan = [], ringkas = [], rhkList = [], profil = {}, kop = null, driveCfg = null, dokumen = [], ijinList = [], templateBuf = null, masuk = false;
   const fotoCache = new Map();
   const ambilFoto = id => { if (!fotoCache.has(id)) fotoCache.set(id, S.get('foto', id)); return fotoCache.get(id); };
 
@@ -776,7 +787,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     });
   }
 
-  async function muat() { [kegiatan, ringkas, rhkList, profil, kop, driveCfg, dokumen] = await Promise.all([S.list('kegiatan'), S.list('ringkas').catch(() => []), S.list('rhk').catch(() => []), S.profil(), S.get('meta', 'kop').catch(() => null), S.get('meta', 'drive').catch(() => null), S.list('dokumen').catch(() => [])]); }
+  async function muat() { [kegiatan, ringkas, rhkList, profil, kop, driveCfg, dokumen, ijinList] = await Promise.all([S.list('kegiatan'), S.list('ringkas').catch(() => []), S.list('rhk').catch(() => []), S.profil(), S.get('meta', 'kop').catch(() => null), S.get('meta', 'drive').catch(() => null), S.list('dokumen').catch(() => []), S.list('ijin').catch(() => [])]); }
   const rhkById = id => rhkList.find(r => r.id === id);
   const urut = arr => arr.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
   const kegBulan = (m = ym) => urut(kegiatan.filter(k => k.tanggal.slice(0, 7) === m));
@@ -818,8 +829,10 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     $('sapa').textContent = (jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam') + (profil.nama ? ', ' + S.namaPanggil(profil.nama) : '');
     $('sapaSub').textContent = 'Kerja harian ' + S.namaBulan(ym) + (profil.jabatan ? ' · ' + profil.jabatan : ''); $('dTgl').textContent = S.tglPanjang(S.ymd(now));
     const [y, m] = ym.split('-').map(Number); const nHari = new Date(y, m, 0).getDate(); const hariIni = S.ymd(now);
-    const hk = hariKerjaS(ym);   // hari kerja yang sudah lewat (untuk peringatan "belum terisi")
-    const hkBln = []; for (let d = 1; d <= nHari; d++) { const w = new Date(y, m - 1, d).getDay(); if (w && w < 6) hkBln.push(ym + '-' + S.pad(d)); }   // semua hari kerja (Senin–Jumat) sebulan penuh
+    const petaIjin = SKPIjin.peta(ijinList);   // hari ijin/cuti dikeluarkan dari hitungan hari kerja
+    const hk = hariKerjaS(ym).filter(d => !petaIjin.has(d));   // hari kerja yang sudah lewat (untuk peringatan "belum terisi")
+    const hkBln = []; for (let d = 1; d <= nHari; d++) { const w = new Date(y, m - 1, d).getDay(), t = ym + '-' + S.pad(d); if (w && w < 6 && !petaIjin.has(t)) hkBln.push(t); }   // hari kerja (Senin–Jumat) sebulan, tanpa ijin/cuti
+    const nIjinBln = new Set([...petaIjin.keys()].filter(t => t.slice(0, 7) === ym && (d => d && d < 6)(S.parseYmd(t).getDay()))).size;
     const hkIsi = hkBln.filter(d => K.isi.has(d)).length, pctHk = hkBln.length ? Math.round(hkIsi / hkBln.length * 100) : 0;
     const tanpaRk = ks.filter(k => !k.rhkId || !rhkById(k.rhkId)), pctRk = ks.length ? Math.round((ks.length - tanpaRk.length) / ks.length * 100) : 0;
     const tanpaFoto = ks.filter(k => !(k.fotoIds || []).length), pctFoto = ks.length ? Math.round((ks.length - tanpaFoto.length) / ks.length * 100) : 0;
@@ -829,7 +842,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     const nArsip = K.arsip.reduce((a, r) => a + r.jumlah, 0);
     $('dHero').innerHTML = [
       [IKD.doc, 'Kegiatan ' + S.BULAN[m - 1], fmtA(K.keg), deltaTeks(K.keg, L.keg)],
-      [IKD.kal, 'Hari kerja terisi', hkIsi + '<small style="font-size:16px;opacity:.75"> / ' + hkBln.length + '</small>', bulanIni ? (sudahHariIni ? '✓ hari ini sudah mengisi' : 'hari ini belum mengisi') : pctHk + '% hari kerja'],
+      [IKD.kal, 'Hari kerja terisi', hkIsi + '<small style="font-size:16px;opacity:.75"> / ' + hkBln.length + '</small>', (bulanIni ? (petaIjin.has(hariIni) && !sudahHariIni ? 'hari ini ' + SKPIjin.JENIS[petaIjin.get(hariIni).jenis].label.toLowerCase() : sudahHariIni ? '✓ hari ini sudah mengisi' : 'hari ini belum mengisi') : pctHk + '% hari kerja') + (nIjinBln ? ' · ' + nIjinBln + ' hari ijin/cuti' : '')],
       [IKD.cam, 'Foto bukti', fmtA(K.foto), deltaTeks(K.foto, L.foto)],
       [IKD.target, 'Sudah ber-RK', pctRk + '%', tanpaRk.length ? tanpaRk.length + ' kegiatan belum ber-RK' : (ks.length ? 'semua sudah ber-RK' : 'belum ada kegiatan')]
     ].map(([ik, l, v, s]) => `<div class="d-tile"><div class="t-kep"><span class="t-ik">${ik}</span>${l}</div><b>${v}</b><small>${s}</small></div>`).join('');
@@ -843,7 +856,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       kpi(IKD.layers, '#fff3e6', '#ea580c', tanpaBd ? `<span class="tren turun">${tanpaBd} tanpa bidang</span>` : '<span class="tren netral">bidang</span>', fmtA(bds.length), 'Bidang dikerjakan', 'menjadi ' + nDok + ' dokumen Bukti Dukung', 'Kegiatan berbidang', ks.length ? Math.round((ks.length - tanpaBd) / ks.length * 100) : 0, 'linear-gradient(90deg,#f97316,#fb923c)', 'Calon dokumen', fmtA(nDok)) +
       kpi(IKD.cam, '#f1eafe', '#7c3aed', trenPill(K.foto, L.foto), fmtA(K.foto), 'Foto bukti dukung', (ks.length - tanpaFoto.length) + ' kegiatan memiliki foto', 'Kegiatan berfoto', pctFoto, 'linear-gradient(90deg,#7c3aed,#a855f7)', 'Bulan lalu', fmtA(L.foto));
     renderChart(ks, y, m, nHari, K.arsip);
-    renderKalender(ks, y, m, nHari, K.arsip);
+    renderKalender(ks, y, m, nHari, K.arsip, petaIjin);
     const per = {}; ks.forEach(k => per[k.tanggal] = (per[k.tanggal] || 0) + 1); const puncak = Math.max(0, ...Object.values(per));
     $('dMini').innerHTML = [[IKD.doc, '#eff6ff', '#1d63a6', fmtA(K.keg), 'Total kegiatan'], [IKD.kal, '#ecfdf3', '#059669', fmtA(K.isi.size), 'Hari terisi'],
       [IKD.bar, '#f5f0ff', '#7c3aed', K.isi.size ? String(Math.round(K.keg / K.isi.size * 10) / 10).replace('.', ',') : '0', 'Rata-rata/hari'], [IKD.tren, '#fff7ed', '#ea580c', fmtA(puncak), 'Puncak harian']]
@@ -886,7 +899,8 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     return `<svg viewBox="0 0 200 200" role="img" aria-label="Sebaran ${lbl} per bidang">${s}<circle cx="${C}" cy="${C}" r="${r - 2}" fill="#fff"/></svg><div class="pb-tengah"><b>${fmtA(tot)}</b><small>${lbl}</small></div>`;
   }
   /* Kalender bulan terpilih: hanya penanda, angka = jumlah kegiatan (termasuk yang sudah diarsipkan) */
-  function renderKalender(ks, y, m, nHari, arsip) {
+  function renderKalender(ks, y, m, nHari, arsip, petaIjin) {
+    petaIjin = petaIjin || new Map();
     const per = new Array(nHari).fill(0); ks.forEach(k => per[Number(k.tanggal.slice(8)) - 1]++); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
     const hariIni = S.ymd(now), geser = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // Senin = kolom pertama
     const NAMA = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -895,15 +909,29 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     for (let d = 1; d <= nHari; d++) {
       const v = per[d - 1], tgl = y + '-' + S.pad(m) + '-' + S.pad(d), w = new Date(y, m - 1, d).getDay(), lb = !w || w === 6;
       const lvl = v >= 6 ? ' l3' : v >= 3 ? ' l2' : '';
-      h += `<div class="kd${v ? ' ada' + lvl : ''}${lb ? ' lb' : ''}${tgl === hariIni ? ' hi' : ''}" title="${S.esc(S.tglPanjang(tgl))}: ${v ? v + ' kegiatan' : 'belum ada kegiatan'}"><span class="tg">${d}</span>${v ? `<span class="jm">${v}</span>` : ''}</div>`;
+      const ij = petaIjin.get(tgl), J = ij && SKPIjin.JENIS[ij.jenis];
+      h += `<button type="button" class="kd${v ? ' ada' + lvl : ''}${lb ? ' lb' : ''}${ij ? ' ij' : ''}${tgl === hariIni ? ' hi' : ''}" data-kal="${tgl}"${ij ? ` style="--ij-bg:${J.bg};--ij-tn:${J.tinta}"` : ''} title="${S.esc(S.tglPanjang(tgl))}: ${v ? v + ' kegiatan' : 'belum ada kegiatan'}${ij ? ' · ' + J.label + (ij.ket ? ' (' + S.esc(ij.ket) + ')' : '') : ''} — ketuk untuk ${ij ? 'mengubah' : 'mencatat'} ijin/cuti"><span class="tg">${d}</span>${v ? `<span class="jm">${v}</span>` : ''}${ij ? `<span class="ijl">${J.pendek}</span>` : ''}</button>`;
     }
     const nAda = per.filter(Boolean).length;
     $('dKal').innerHTML = h;
-    $('dKal').setAttribute('role', 'img'); $('dKal').setAttribute('aria-label', 'Kalender ' + S.namaBulan(ym) + ': ' + nAda + ' hari ada kegiatan');
-    $('kalSub').textContent = S.namaBulan(ym) + ' · angka = jumlah kegiatan pada hari itu';
-    $('kalPill').innerHTML = `<span class="pill-hijau" style="background:var(--pas-biru);color:var(--tinta-biru)">${nAda} hari ada kegiatan</span>`;
-    if (!$('kalKet')) $('dKal').insertAdjacentHTML('afterend', '<div class="kal-ket" id="kalKet"><span><i style="background:linear-gradient(180deg,#4F80E0,#2F5DB8)"></i>1–2 kegiatan</span><span><i style="background:linear-gradient(180deg,#3DBE86,#17734F)"></i>3–5 kegiatan</span><span><i style="background:linear-gradient(180deg,#F4B43C,#A35200)"></i>6 kegiatan atau lebih</span><span><i style="background:#fff;outline:2px solid #6E9BEA"></i>hari ini</span></div>');
+    $('dKal').setAttribute('role', 'group'); $('dKal').setAttribute('aria-label', 'Kalender ' + S.namaBulan(ym) + ': ' + nAda + ' hari ada kegiatan');
+    $('kalSub').textContent = S.namaBulan(ym) + ' · angka = jumlah kegiatan · ketuk tanggal untuk ijin/cuti';
+    $('kalPill').innerHTML = `<span class="pill-hijau" style="background:var(--pas-biru);color:var(--tinta-biru)">${nAda} hari ada kegiatan</span><button type="button" class="btn kecil" id="kalIjin">+ Ijin / Cuti</button>`;
+    const ijBln = ijinList.filter(ij => ij.mulai.slice(0, 7) <= ym && (ij.selesai || ij.mulai).slice(0, 7) >= ym).sort((a, b) => a.mulai.localeCompare(b.mulai));
+    let dIj = $('kalIjinDaftar'); if (!dIj) { $('dKal').insertAdjacentHTML('afterend', '<div class="kal-ij" id="kalIjinDaftar"></div>'); dIj = $('kalIjinDaftar'); }
+    dIj.innerHTML = ijBln.map(ij => `<button type="button" class="kal-ij-i" data-ijid="${S.esc(ij.id)}">${SKPIjin.pil(ij.jenis)}<span>${S.esc(SKPIjin.rentang(ij))}${ij.ket ? ' · ' + S.esc(ij.ket) : ''}</span></button>`).join('');
+    if (S.ijinSiap === false) dIj.innerHTML = '<p style="font-size:12.5px;color:var(--n-600);margin:10px 0 0">Fitur ijin/cuti belum aktif — admin perlu menjalankan <b>tambah-ijin.sql</b> di Supabase.</p>';
+    if (!$('kalKet')) $('dKal').insertAdjacentHTML('afterend', '<div class="kal-ket" id="kalKet"><span><i style="background:linear-gradient(180deg,#4F80E0,#2F5DB8)"></i>1–2 kegiatan</span><span><i style="background:linear-gradient(180deg,#3DBE86,#17734F)"></i>3–5 kegiatan</span><span><i style="background:linear-gradient(180deg,#F4B43C,#A35200)"></i>6 kegiatan atau lebih</span><span><i style="background:#fff;outline:2px solid #6E9BEA"></i>hari ini</span><span><i style="background:#FFE0EA"></i>ijin/sakit</span><span><i style="background:#ECE6FF"></i>cuti</span><span><i style="background:#FFF0C9"></i>lainnya</span></div>');
   }
+  // kalender: ketuk tanggal / tombol / daftar → isian ijin/cuti (data di tabel "ijin", terpisah dari kegiatan)
+  const segarIjin = async () => { try { ijinList = await S.list('ijin'); } catch (e) { } renderDashboard(); };
+  $('dKal').closest('.d-kartu').addEventListener('click', e => {
+    const peta = SKPIjin.peta(ijinList);
+    const t = e.target.closest('[data-kal]'), b = e.target.closest('#kalIjin'), it = e.target.closest('[data-ijid]');
+    if (t) { const ij = peta.get(t.dataset.kal); SKPIjin.buka(ij ? { ijin: ij, onSelesai: segarIjin } : { tanggal: t.dataset.kal, onSelesai: segarIjin }); }
+    else if (b) SKPIjin.buka({ tanggal: ym === S.ymd(now).slice(0, 7) ? S.ymd(now) : ym + '-01', onSelesai: segarIjin });
+    else if (it) SKPIjin.buka({ ijin: ijinList.find(x => x.id === it.dataset.ijid), onSelesai: segarIjin });
+  });
   function renderChart(ks, y, m, nHari, arsip) {
     const per = new Array(nHari).fill(0); ks.forEach(k => per[Number(k.tanggal.slice(8)) - 1]++); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
     const max = Math.max(4, ...per); const step = max <= 5 ? 1 : max <= 10 ? 2 : Math.ceil(max / 5); const top = Math.ceil(max / step) * step;
