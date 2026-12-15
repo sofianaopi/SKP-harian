@@ -185,7 +185,7 @@
         <span class="kz-lbl">Waktu menjawab per soal</span><div class="kz-chipset" data-set="d">${[10, 20, 30, 45, 60].map(v => `<button type="button" data-v="${v}">${v} detik</button>`).join('')}</div>
         <span class="kz-lbl">Urutan soal</span><div class="kz-chipset" data-set="acak"><button type="button" data-v="1">Diacak</button><button type="button" data-v="0">Sesuai daftar</button></div>
         <p class="kz-info" id="kzInfo"></p></div>
-      <div class="d-kartu kz-kartu"><h3>Juara kuis</h3><p class="kz-sub">Riwayat permainan beserta tiga besar pemenangnya.</p><div id="kzRiwayat"><div class="kz-kosong">Memuat…</div></div></div>
+      <div class="d-kartu kz-kartu"><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap"><div><h3>Juara kuis</h3><p class="kz-sub">Riwayat permainan beserta tiga besar pemenangnya.</p></div><button type="button" class="kz-sbtn ung" id="kzAnalisis">📊 Analisis pemahaman</button></div><div id="kzRiwayat"><div class="kz-kosong">Memuat…</div></div></div>
     </div>
     <div class="d-kartu kz-kartu" style="margin-bottom:22px" id="kzPilihKartu">
       <div class="kz-bank-kep"><div><h3>Pilih soal <span class="kz-jml" id="kzJmlPilih">0 dipilih</span></h3><p class="kz-sub" style="margin:0">Centang soal yang ingin dimainkan, atau tentukan jumlahnya lalu tekan <b>Pilih acak</b>. Anda juga bisa membuat soal sendiri.</p></div><button class="kz-tbtn" type="button" id="kzTambah">+ Buat soal sendiri</button></div>
@@ -208,6 +208,7 @@
     $('kzDaftar').addEventListener('click', aksiDaftar);
     $('kzDaftar').addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.classList.contains('kz-cek')) { e.preventDefault(); e.target.click(); } });
     $('kzRiwayat').addEventListener('click', aksiRiwayat);
+    $('kzAnalisis').onclick = () => window.SKPKuisAnalisis ? SKPKuisAnalisis.buka() : S.toast('Muat ulang halaman untuk membuka analisis');
     tandai();
   }
   function acakPilih(n) {   // pilih n soal acak dengan jenis yang bervariasi
@@ -292,13 +293,14 @@
     $('kzRiwayat').innerHTML = riwayat.length ? riwayat.map(r => { const jalan = r.status !== 'selesai';
       return `<div class="kz-rw"><span class="ik">${jalan ? '🎮' : '🏆'}</span><div class="tx"><b>${esc(r.judul)}</b><small>${tgl(r.dibuat)} · ${r.peserta.length} peserta ${jalan ? '· <span class="kz-live">berlangsung · PIN ' + esc(r.pin) + '</span>' : ''}</small>
         <div class="jr">${r.peserta.length ? r.peserta.slice(0, 3).map((p, i) => ['🥇', '🥈', '🥉'][i] + ' ' + esc(namaPendek(p.nama)) + ' <small style="color:var(--teks2)">' + fmt(p.skor) + '</small>').join(' &nbsp; ') : '<small style="color:var(--teks2)">Belum ada peserta</small>'}</div></div>
-        <div class="aksi">${jalan ? `<button type="button" class="ung" data-rw="buka" data-id="${r.id}">Lanjutkan</button>` : `<button type="button" class="ung" data-rw="buka" data-id="${r.id}">Papan juara</button>`}<button type="button" data-rw="hapus" data-id="${r.id}" title="Hapus riwayat">🗑</button></div></div>`; }).join('')
+        <div class="aksi">${jalan ? `<button type="button" class="ung" data-rw="buka" data-id="${r.id}">Lanjutkan</button>` : `<button type="button" class="ung" data-rw="buka" data-id="${r.id}">Papan juara</button>`}<button type="button" data-rw="analisis" data-id="${r.id}" title="Histori soal & analisis kuis ini">📄 Soal</button><button type="button" data-rw="hapus" data-id="${r.id}" title="Hapus riwayat">🗑</button></div></div>`; }).join('')
       : '<div class="kz-kosong">Belum ada kuis. Tekan <b>Mulai Kuis</b> untuk bermain pertama kali.</div>';
   }
   async function aksiRiwayat(e) {
     const b = e.target.closest('[data-rw]'); if (!b) return; const id = b.dataset.id;
     if (b.dataset.rw === 'buka') return buka(id);
-    if (!confirm('Hapus riwayat kuis ini beserta skor pesertanya?')) return;
+    if (b.dataset.rw === 'analisis') return window.SKPKuisAnalisis && SKPKuisAnalisis.buka(id);
+    if (!confirm('Hapus riwayat kuis ini beserta skor pesertanya?\n\nHistori soal & data analisis kuis ini ikut hilang permanen. Cetak/PDF dulu lewat tombol "📄 Soal" bila perlu dokumentasi.')) return;
     try { S.cek(await c().from('kuis_sesi').delete().eq('id', id)); S.toast('Riwayat kuis dihapus'); await muatRiwayat(); } catch (x) { S.toast(x.message, 5000); }
   }
   async function mulaiBaru() {
