@@ -817,9 +817,18 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   const deltaTeks = (kini, lalu) => { if (!lalu) return kini ? 'bulan lalu belum ada data' : 'belum ada data'; const p = (kini - lalu) / lalu * 100; return (p >= 0 ? '+' : '') + p.toFixed(0) + '% dari bulan lalu'; };
   function hariKerjaS(v) { const [y, m] = v.split('-').map(Number); const kini = S.ymd(now).slice(0, 7); const akhir = v === kini ? now.getDate() : v > kini ? 0 : new Date(y, m, 0).getDate(); const L = [];
     for (let d = 1; d <= akhir; d++) { const w = new Date(y, m - 1, d).getDay(); if (w && w < 6) L.push(v + '-' + S.pad(d)); } return L; }
+  /* Semua tanggal yang dicakup satu kegiatan (kegiatan beberapa hari: tanggal mulai s.d. "sampai tanggal") */
+  function hariKeg(k) {
+    const akhir = k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? k.tanggalAkhir : k.tanggal; if (akhir === k.tanggal) return [k.tanggal];
+    const out = []; for (let d = S.parseYmd(k.tanggal), b = S.parseYmd(akhir); d <= b && out.length < 92; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) out.push(S.ymd(d));
+    return out;
+  }
+  /* Kegiatan yang tanggalnya (termasuk rentangnya) jatuh di bulan v */
+  const kegRentangBulan = v => kegiatan.filter(k => k.tanggal.slice(0, 7) <= v && (k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? k.tanggalAkhir : k.tanggal).slice(0, 7) >= v);
   function statBulan(v) {
     const ks = kegBulan(v), arsip = ringkas.filter(r => r.tanggal.slice(0, 7) === v && r.jumlah > 0);
-    const isi = new Set(ks.map(k => k.tanggal).concat(arsip.map(r => r.tanggal)));
+    // hari terisi: setiap tanggal di dalam rentang kegiatan beberapa hari dianggap sudah ada kegiatan
+    const isi = new Set(kegRentangBulan(v).flatMap(k => hariKeg(k)).filter(t => t.slice(0, 7) === v).concat(arsip.map(r => r.tanggal)));
     return { ks, arsip, isi, keg: ks.length + arsip.reduce((a, r) => a + r.jumlah, 0), foto: ks.reduce((a, k) => a + (k.fotoIds || []).length, 0) + arsip.reduce((a, r) => a + r.foto, 0) };
   }
   function renderDashboard() {
@@ -856,7 +865,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       kpi(IKD.layers, '#fff3e6', '#ea580c', tanpaBd ? `<span class="tren turun">${tanpaBd} tanpa bidang</span>` : '<span class="tren netral">bidang</span>', fmtA(bds.length), 'Bidang dikerjakan', 'menjadi ' + nDok + ' dokumen Bukti Dukung', 'Kegiatan berbidang', ks.length ? Math.round((ks.length - tanpaBd) / ks.length * 100) : 0, 'linear-gradient(90deg,#f97316,#fb923c)', 'Calon dokumen', fmtA(nDok)) +
       kpi(IKD.cam, '#f1eafe', '#7c3aed', trenPill(K.foto, L.foto), fmtA(K.foto), 'Foto bukti dukung', (ks.length - tanpaFoto.length) + ' kegiatan memiliki foto', 'Kegiatan berfoto', pctFoto, 'linear-gradient(90deg,#7c3aed,#a855f7)', 'Bulan lalu', fmtA(L.foto));
     renderChart(ks, y, m, nHari, K.arsip);
-    renderKalender(ks, y, m, nHari, K.arsip, petaIjin);
+    renderKalender(kegRentangBulan(ym), y, m, nHari, K.arsip, petaIjin);
     const per = {}; ks.forEach(k => per[k.tanggal] = (per[k.tanggal] || 0) + 1); const puncak = Math.max(0, ...Object.values(per));
     $('dMini').innerHTML = [[IKD.doc, '#eff6ff', '#1d63a6', fmtA(K.keg), 'Total kegiatan'], [IKD.kal, '#ecfdf3', '#059669', fmtA(K.isi.size), 'Hari terisi'],
       [IKD.bar, '#f5f0ff', '#7c3aed', K.isi.size ? String(Math.round(K.keg / K.isi.size * 10) / 10).replace('.', ',') : '0', 'Rata-rata/hari'], [IKD.tren, '#fff7ed', '#ea580c', fmtA(puncak), 'Puncak harian']]
@@ -901,7 +910,9 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   /* Kalender bulan terpilih: hanya penanda, angka = jumlah kegiatan (termasuk yang sudah diarsipkan) */
   function renderKalender(ks, y, m, nHari, arsip, petaIjin) {
     petaIjin = petaIjin || new Map();
-    const per = new Array(nHari).fill(0); ks.forEach(k => per[Number(k.tanggal.slice(8)) - 1]++); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
+    // ks = kegiatan yang menyentuh bulan ini; kegiatan beberapa hari dihitung di setiap tanggal rentangnya
+    const per = new Array(nHari).fill(0), rentang = new Array(nHari).fill(0), awalBln = y + '-' + S.pad(m);
+    ks.forEach(k => hariKeg(k).forEach(t => { if (t.slice(0, 7) === awalBln) { const i = Number(t.slice(8)) - 1; per[i]++; if (t !== k.tanggal) rentang[i]++; } })); (arsip || []).forEach(r => per[Number(r.tanggal.slice(8)) - 1] += r.jumlah);
     const hariIni = S.ymd(now), geser = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // Senin = kolom pertama
     const NAMA = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
     let h = NAMA.map((n, i) => `<div class="kh${i > 4 ? ' lb' : ''}" aria-hidden="true">${n}</div>`).join('');
@@ -910,7 +921,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       const v = per[d - 1], tgl = y + '-' + S.pad(m) + '-' + S.pad(d), w = new Date(y, m - 1, d).getDay(), lb = !w || w === 6;
       const lvl = v >= 6 ? ' l3' : v >= 3 ? ' l2' : '';
       const ij = petaIjin.get(tgl), J = ij && SKPIjin.JENIS[ij.jenis];
-      h += `<button type="button" class="kd${v ? ' ada' + lvl : ''}${lb ? ' lb' : ''}${ij ? ' ij' : ''}${tgl === hariIni ? ' hi' : ''}" data-kal="${tgl}"${ij ? ` style="--ij-bg:${J.bg};--ij-tn:${J.tinta}"` : ''} title="${S.esc(S.tglPanjang(tgl))}: ${v ? v + ' kegiatan' : 'belum ada kegiatan'}${ij ? ' · ' + J.label + (ij.ket ? ' (' + S.esc(ij.ket) + ')' : '') : ''} — ketuk untuk ${ij ? 'mengubah' : 'mencatat'} ijin/cuti"><span class="tg">${d}</span>${v ? `<span class="jm">${v}</span>` : ''}${ij ? `<span class="ijl">${J.pendek}</span>` : ''}</button>`;
+      h += `<button type="button" class="kd${v ? ' ada' + lvl : ''}${lb ? ' lb' : ''}${ij ? ' ij' : ''}${tgl === hariIni ? ' hi' : ''}" data-kal="${tgl}"${ij ? ` style="--ij-bg:${J.bg};--ij-tn:${J.tinta}"` : ''} title="${S.esc(S.tglPanjang(tgl))}: ${v ? v + ' kegiatan' + (rentang[d - 1] ? ' (' + rentang[d - 1] + ' lanjutan kegiatan beberapa hari)' : '') : 'belum ada kegiatan'}${ij ? ' · ' + J.label + (ij.ket ? ' (' + S.esc(ij.ket) + ')' : '') : ''} — ketuk untuk ${ij ? 'mengubah' : 'mencatat'} ijin/cuti"><span class="tg">${d}</span>${v ? `<span class="jm">${v}</span>` : ''}${ij ? `<span class="ijl">${J.pendek}</span>` : ''}</button>`;
     }
     const nAda = per.filter(Boolean).length;
     $('dKal').innerHTML = h;
