@@ -1,4 +1,4 @@
-/* SKP Harian — pembuat dokumen Word (.docx) langsung di browser, tanpa library luar */
+/* SAKTI — pembuat dokumen Word (.docx) langsung di browser, tanpa library luar */
 (function () {
   'use strict';
   const enc = new TextEncoder();
@@ -89,17 +89,23 @@
   const td = u => new TextDecoder().decode(u);
   const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = s => { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
-  async function extractKop(buf) {
+  /* Ambil header (kop) atau footer dari dokumen Word, beserta gambar & gaya yang dipakai */
+  async function extractBagian(buf, jenis) {
+    const k = await extractKop(buf, jenis);
+    return { xml: k.headerXml, rels: k.hrels, media: k.media, styles: k.styles, pgMar: k.pgMar };
+  }
+  async function extractKop(buf, jenis = 'header') {
+    const tag = jenis === 'footer' ? 'footerReference' : 'headerReference', awalan = jenis === 'footer' ? 'ftr_' : 'kop_';
     const z = await readZip(buf);
     const doc = td(await z.get('word/document.xml'));
     const rels = td(await z.get('word/_rels/document.xml.rels'));
     const sects = doc.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/g) || [];
     let hdrId = null, sect = null;
-    for (const sp of sects) { const m = sp.match(/<w:headerReference[^>]*w:type="default"[^>]*r:id="([^"]+)"/) || sp.match(/<w:headerReference[^>]*r:id="([^"]+)"[^>]*w:type="default"/); if (m) { hdrId = m[1]; sect = sp; break; } }
+    for (const sp of sects) { const m = sp.match(new RegExp('<w:' + tag + '[^>]*w:type="default"[^>]*r:id="([^"]+)"')) || sp.match(new RegExp('<w:' + tag + '[^>]*r:id="([^"]+)"[^>]*w:type="default"')); if (m) { hdrId = m[1]; sect = sp; break; } }
     sect = sect || sects[sects.length - 1] || '';
     const pgSz = (sect.match(/<w:pgSz[^>]*\/>/) || ['<w:pgSz w:w="11906" w:h="16838"/>'])[0];
     const pgMar = (sect.match(/<w:pgMar[^>]*\/>/) || ['<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>'])[0];
-    if (!hdrId) throw new Error('Template tidak memiliki kop/header');
+    if (!hdrId) throw new Error(jenis === 'footer' ? 'Dokumen ini tidak memiliki footer. Isi footer di Word (Insert → Footer), simpan, lalu unggah lagi.' : 'Dokumen ini tidak memiliki kop/header. Isi kop di Word (Insert → Header), simpan, lalu unggah lagi.');
     const rel = rels.match(new RegExp('<Relationship[^>]*Id="' + hdrId + '"[^>]*>')) [0];
     const target = rel.match(/Target="([^"]+)"/)[1].replace(/^\/?word\//, '');
     const headerXml = td(await z.get('word/' + target));
@@ -108,9 +114,9 @@
     const media = [];
     for (const m of hrels.matchAll(/Target="(media\/[^"]+)"/g)) {
       const data = await z.get('word/' + m[1]); if (!data) continue;
-      const nm = 'kop_' + m[1].split('/').pop(); media.push({ name: nm, b64: b64(data) });
+      const nm = awalan + m[1].split('/').pop(); media.push({ name: nm, b64: b64(data) });
     }
-    hrels = hrels.replace(/Target="media\/([^"]+)"/g, 'Target="media/kop_$1"');
+    hrels = hrels.replace(/Target="media\/([^"]+)"/g, 'Target="media/' + awalan + '$1"');
     // gaya (style) yang dipakai kop, beserta induknya, agar ukuran huruf kop sama persis
     let styles = '';
     try {
@@ -191,13 +197,14 @@
     const hd = ['No', 'Hari / Tanggal', 'Uraian Kegiatan', 'Output', 'Rencana Kinerja (RK)', 'Bukti'];
     const rows = [tr(hd.map((h, i) => tc(p(h, { b: true, jc: 'center' }), w[i], { fill: HEAD, va: 'center' })), { header: true })];
     let no = 0; let lastTgl = null;
-    const counts = {}; kegiatan.forEach(k => counts[k.tanggal] = (counts[k.tanggal] || 0) + 1);
+    const kt = k => k.tanggal + '|' + (k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? k.tanggalAkhir : '');
+    const counts = {}; kegiatan.forEach(k => counts[kt(k)] = (counts[kt(k)] || 0) + 1);
     for (const k of kegiatan) {
       no++;
       const r = k.rhkId ? rhkMap[k.rhkId] : null;
-      const first = k.tanggal !== lastTgl; lastTgl = k.tanggal;
-      const merge = counts[k.tanggal] > 1 ? (first ? 'restart' : true) : null;
-      const tglCell = first ? p(S.tglPanjang(k.tanggal)) : p('');
+      const first = kt(k) !== lastTgl; lastTgl = kt(k);
+      const merge = counts[kt(k)] > 1 ? (first ? 'restart' : true) : null;
+      const tglCell = first ? (k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? [p(S.tglPanjang(k.tanggal)), p('s.d. ' + S.tglPanjang(k.tanggalAkhir))] : p(S.tglPanjang(k.tanggal))) : p('');
       const uraian = (k.jam ? [p(k.teks || '-'), p(k.jam, { sz: 16, color: '808080' })] : [p(k.teks || '-')]);
       const output = r ? (k.jumlah || 1) + ' ' + (r.satuan || '') : (k.jumlah > 1 ? String(k.jumlah) : '-');
       const bukti = (lampiranNo && lampiranNo[k.id]) ? 'Lamp. ' + lampiranNo[k.id] : ((k.fotoIds || []).length ? (k.fotoIds.length + ' foto') : '-');
@@ -238,7 +245,6 @@
   async function laporan(o) {
     /* o: {jenis:'harian'|'realisasi'|'lengkap', profil, rhkList, kegiatan, ym, periode, tglTtd, foto:bool, getFoto:async id=>{data,w,h}} */
     const S = window.SKP; picId = 1; W = pageInfo(o.kop).W;
-    if (o.jenis === 'bukti') return buktiDukung(o);
     const pr = o.profil || {}; const rhkMap = {}; o.rhkList.forEach(r => rhkMap[r.id] = r);
     const keg = o.kegiatan.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
     const images = []; let body = '';
@@ -274,7 +280,7 @@
           const rId = 'rIdImg' + (images.length + 1);
           images.push({ rId, name: 'image' + (images.length + 1) + '.jpeg', bytes: dataUrlBytes(f.data) });
           const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
-          const cap = 'Lampiran ' + L.n + (L.fotos.length > 1 ? String.fromCharCode(97 + idx) : '') + ' — ' + S.tglSedang(L.k.tanggal);
+          const cap = 'Lampiran ' + L.n + (L.fotos.length > 1 ? String.fromCharCode(97 + idx) : '') + ' — ' + S.rentangTgl(L.k.tanggal, L.k.tanggalAkhir);
           cells.push(tc([p(img(rId, Math.round(w), Math.round(h)), { jc: 'center', before: 60, after: 60 }), p(cap, { b: true, sz: 18, jc: 'center' }), p((L.k.teks || '').slice(0, 160), { sz: 18, jc: 'center', after: 60 })], cw, { va: 'top' }));
         });
       }
@@ -285,44 +291,446 @@
   }
 
 
-  /* ---------- Bukti Dukung SKP (format sesuai contoh kantor) ---------- */
-  async function buktiDukung(o) {
-    const S = window.SKP; const pr = o.profil || {}; const images = []; let body = '';
-    const keg = o.kegiatan.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
-    let daftar = o.rhkList.filter(r => !o.rhkPilih || o.rhkPilih === r.id);
-    if (!o.rhkPilih) daftar = daftar.filter(r => keg.some(k => k.rhkId === r.id));
-    if (!daftar.length) daftar = [{ id: '__none', nama: '', indikator: '' }];
-    const EMU = 914400; const boxW = W; const maxW = Math.min(4.8 * EMU, (boxW - 400) / 1440 * EMU), maxH = 3.4 * EMU;
-    const bd = '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
-    const box = (inner, minH) => `<w:tr><w:trPr>${minH ? `<w:trHeight w:val="${minH}"/>` : ''}</w:trPr><w:tc><w:tcPr><w:tcW w:w="${boxW}" w:type="dxa"/><w:gridSpan w:val="3"/><w:tcBorders>${bd}</w:tcBorders></w:tcPr>${inner}</w:tc></w:tr>`;
-    for (let ri = 0; ri < daftar.length; ri++) {
-      const r = daftar[ri];
-      const ks = keg.filter(k => k.rhkId === r.id);
-      if (o.kop) body += `<w:p><w:pPr>${ri > 0 ? '<w:pageBreakBefore/>' : ''}<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="200" w:line="20" w:lineRule="exact"/></w:pPr></w:p>`;
-      body += p(o.judul || ('Bukti Dukung SKP ' + o.periode), { b: true, jc: 'center', after: 240, pageBreak: ri > 0 && !o.kop });
-      const c1 = 2900, c2 = 300, c3 = boxW - c1 - c2;
-      const row = (l, v) => tr([tc(p(l, { before: 40, after: 40 }), c1), tc(p(':', { before: 40, after: 40 }), c2), tc(p(v || '-', { before: 40, after: 40 }), c3)]);
-      const rows = [row('Nama', pr.nama), row('NIP', pr.nip), row('Rencana Kinerja (RK)', r.nama), row('Indikator Kinerja Individu (IKI)', r.indikator), tr([tc(p(''), c1), tc(p(''), c2), tc(p(''), c3)])];
-      // daftar capaian (uraian kegiatan unik)
-      const uraian = []; ks.forEach(k => { const t = (k.teks || '').trim(); if (t && t !== '(foto bukti)' && !uraian.includes(t)) uraian.push(t); });
-      const cap = [p('[CAPAIAN]', { b: true, before: 60, after: 40 })].concat(uraian.length ? uraian.map((t, i) => `<w:p><w:pPr><w:spacing w:before="0" w:after="20" w:line="252" w:lineRule="auto"/><w:ind w:left="400" w:hanging="300"/></w:pPr>${run((i + 1) + '. ' + t)}</w:p>`) : [p('Belum ada kegiatan pada periode ini.', { i: true, after: 60 })]);
-      cap.push(p('', { after: 40 }));
-      rows.push(box(cap.join(''), 717));
-      // foto bukti
-      const fotos = []; for (const k of ks) for (const id of (k.fotoIds || [])) { const f = await o.getFoto(id); if (f && f.data) fotos.push(f); }
+  /* ---------- Bukti Dukung SKP: mengisi cetakan Word kantor (template-bukti-dukung.docx) ---------- */
+  let idDasar = 900;   // nomor awal objek gambar (dinaikkan saat menggabung agar tidak bentrok dengan gambar lama)
+  function imgNs(rId, wEmu, hEmu) {
+    const n = picId++;
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${wEmu}" cy="${hEmu}"/><wp:docPr id="${idDasar + n}" name="Foto ${n}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${idDasar + n}" name="foto${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wEmu}" cy="${hEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  const paraDengan = (xml, tanda) => { const re = new RegExp('<w:p(?: [^>]*)?>(?:(?!<w:p[ >])[\\s\\S])*?' + tanda + '[\\s\\S]*?</w:p>'); const m = xml.match(re); return m ? m[0] : null; };
+  /* teks dengan baris baru → pindah baris di Word */
+  const xBaris = t => String(t).split('\n').map(x).join('</w:t><w:br/><w:t xml:space="preserve">');
+  /* Potongan <w:tr>…</w:tr> yang memuat teks tertentu */
+  function barisDengan(d, teks) {
+    const i = d.indexOf(teks); if (i < 0) return null;
+    const a = Math.max(d.lastIndexOf('<w:tr>', i), d.lastIndexOf('<w:tr ', i)); const b = d.indexOf('</w:tr>', i);
+    return a < 0 || b < 0 ? null : d.slice(a, b + 7);
+  }
+  /* Baris uraian + baris foto untuk daftar kegiatan (dipakai buktiDukung & gabungBukti).
+     mulai = nomor urut pertama; tambahFoto(f) mengembalikan rId gambar yang sudah didaftarkan. */
+  function barisKegiatan(rowU, rowF, items, mulai, tambahFoto) {
+    const EMU = 914400, maxW = 4.6 * EMU, maxH = 3.0 * EMU;
+    return (items.length ? items : [{ teks: '-', fotos: [] }]).map((it, i) => {
+      const u = rowU.replace('{{NO}}. ', items.length ? (mulai + i) + '. ' : '').replace('{{URAIAN}}', x(it.teks));
+      const pf = paraDengan(rowF, '\\{\\{FOTO\\}\\}');
       let fx = '';
-      for (const f of fotos) {
-        const rId = 'rIdImg' + (images.length + 1);
-        images.push({ rId, name: 'image' + (images.length + 1) + '.jpeg', bytes: dataUrlBytes(f.data) });
+      (it.fotos || []).forEach((f, j) => {
+        const rId = tambahFoto(f);
         const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
-        fx += p(img(rId, Math.round(w), Math.round(h)), { jc: 'center', before: 120, after: 0 });
-      }
-      if (!fotos.length) fx = p('Belum ada foto bukti dukung.', { i: true, jc: 'center', before: 200, color: '808080' });
-      rows.push(box(fx + p('', { after: 120 }), 0));
-      body += tbl([c1, c2, c3], rows, { borders: false, padV: 0 });
+        fx += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
+      });
+      if (fx) fx += '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:p>';
+      else fx = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t>(tidak ada foto)</w:t></w:r></w:p>';
+      const rf = (it.fotos || []).length > 1 ? rowF.replace(/<w:cantSplit\/>/g, '') : rowF;
+      return u + rf.replace(pf, fx);
+    }).join('');
+  }
+  /* Salinan blok cetakan untuk halaman ke-2 dst.: nomor objek unik, tanpa bookmark ganda, garis kop jadi garis paragraf */
+  function salinBlok(d, geser) {
+    d = d.replace(/(<wp:docPr [^>]*id=")(\d+)"/g, (m, p, n) => p + (Number(n) + geser) + '"').replace(/(<(?:wps|pic):cNvPr [^>]*id=")(\d+)"/g, (m, p, n) => p + (Number(n) + geser) + '"')
+      .replace(/<w:bookmarkStart [^>]*\/>/g, '').replace(/<w:bookmarkEnd [^>]*\/>/g, '');
+    const garis = paraDengan(d, '(?:mc:AlternateContent|wpg:wgp)');
+    if (garis) d = d.replace(garis, '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:ind w:left="-27"/></w:pPr></w:p>');
+    return d;
+  }
+  /* Teks biasa dari potongan XML Word (pindah baris & paragraf → \n) */
+  const teksDari = xml => xml.replace(/<w:br\/>|<w:cr\/>|<\/w:p>/g, '\n').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const kunciIki = t => String(t || '').replace(/^\s*\d+\s*[.)]\s*/, '').replace(/\s+/g, ' ').replace(/[.;,\s]+$/, '').trim().toLowerCase();
+  /* Potongan tingkat atas (tidak bersarang) dari tag tertentu: [{a, b}] posisi awal & akhir */
+  function potongan(xml, tag, dari, sampai) {
+    const out = [], re = new RegExp('<' + tag + '[ >]|</' + tag + '>', 'g'); re.lastIndex = dari || 0; let m, dalam = 0, a = -1;
+    const batas = sampai == null ? xml.length : sampai;
+    while ((m = re.exec(xml)) && m.index < batas) {
+      if (m[0][1] !== '/') { if (!dalam++) a = m.index; }
+      else if (dalam && !--dalam) out.push({ a, b: m.index + m[0].length });
     }
-    return build(body, images, { kop: o.kop, font: 'Calibri', sz: 20 });
+    return out;
+  }
+  /* Gabungkan kegiatan baru ke dokumen Bukti Dukung lama (file di Google Drive) dengan RK yang sama.
+     o: {lama: ArrayBuffer dokumen lama, template, judul, nama, nip, rk, bagian: [{iki, items}]}
+     - IKI sudah ada di dokumen lama → kegiatan ditambahkan di tabel IKI itu, nomor melanjutkan.
+     - IKI belum ada → halaman baru di akhir dokumen lama (RK sama, IKI baru), nomor mulai dari 1.
+     Hasil: {blob, masuk: [iki yang digabung ke tabel lama], baru: [iki yang dibuat halaman baru]} */
+  async function gabungBukti(o) {
+    picId = 1;
+    const zl = await readZip(o.lama), zt = await readZip(o.template);
+    let doc = td(await zl.get('word/document.xml'));
+    let rels = td(await zl.get('word/_rels/document.xml.rels'));
+    let ct = td(await zl.get('[Content_Types].xml'));
+    const tpl = td(await zt.get('word/document.xml'));
+    if (!doc || !rels || !ct) throw new Error('Dokumen lama di Google Drive tidak bisa dibaca sebagai dokumen Word');
+    // nomor objek gambar baru di atas nomor tertinggi yang sudah ada
+    let maks = 0; for (const m of doc.matchAll(/<(?:wp:docPr|pic:cNvPr|wps:cNvPr) [^>]*id="(\d+)"/g)) maks = Math.max(maks, Number(m[1]));
+    idDasar = maks + 10;
+    const cap = Date.now().toString(36); let nFoto = 0; const media = [];
+    const tambahFoto = f => {
+      nFoto++; const rId = 'rIdG' + cap + '_' + nFoto, name = 'gabung_' + cap + '_' + nFoto + '.jpeg';
+      media.push({ name: 'word/media/' + name, data: dataUrlBytes(f.data) });
+      rels = rels.replace('</Relationships>', `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/></Relationships>`);
+      return rId;
+    };
+    // cetakan: blok asli, baris uraian & foto
+    const t0 = tpl.indexOf('<w:body>') + 8, t1 = tpl.lastIndexOf('<w:sectPr');
+    const blokT = tpl.slice(t0, t1);
+    const rowU = barisDengan(blokT, '{{URAIAN}}'), rowF = barisDengan(blokT, '{{FOTO}}');
+    if (!rowU || !rowF) throw new Error('Cetakan Bukti Dukung tidak memiliki baris {{URAIAN}} / {{FOTO}}');
+    // tabel di dokumen lama yang memuat baris IKI → daftar IKI & nomor terakhir
+    const b0 = doc.indexOf('<w:body>') + 8, b1 = doc.lastIndexOf('<w:sectPr');
+    const tabel = potongan(doc, 'w:tbl', b0, b1).map(t => {
+      const isi = doc.slice(t.a, t.b); const baris = potongan(isi, 'w:tr').map(r => teksDari(isi.slice(r.a, r.b)).trim());
+      const bIki = baris.find(r => /^Indikator\s*Kinerja/i.test(r)); if (bIki == null) return null;
+      const ikis = bIki.replace(/^Indikator\s*Kinerja[^:]*:?/i, '').split('\n').map(kunciIki).filter(Boolean);
+      let no = 0; baris.forEach(r => { const m = r.match(/^(\d+)\s*\.\s/); if (m) no = Math.max(no, Number(m[1])); });
+      return { a: t.a, b: t.b, ikis, no };
+    }).filter(Boolean);
+    const sisip = [], halamanBaru = [], masuk = [], baru = [];
+    o.bagian.forEach(bg => {
+      const k = kunciIki(bg.iki);
+      const t = tabel.find(t => k ? t.ikis.includes(k) : !t.ikis.length);
+      if (t) { sisip.push({ pos: t.b - '</w:tbl>'.length, xml: barisKegiatan(rowU, rowF, bg.items, t.no + 1, tambahFoto) }); t.no += bg.items.length; masuk.push(bg.iki); }
+      else {
+        let d = salinBlok(blokT, idDasar + 2000 + 1000 * halamanBaru.length);
+        d = d.replace('{{JUDUL}}', x(o.judul)).replace('{{NAMA}}', x(o.nama)).replace('{{NIP}}', x(o.nip)).replace('{{RK}}', xBaris(o.rk || '')).replace('{{IKI}}', xBaris(bg.iki || ''));
+        const ru = barisDengan(d, '{{URAIAN}}'), rf = barisDengan(d, '{{FOTO}}');
+        d = d.replace(rf, '').replace(ru, barisKegiatan(ru, rf, bg.items, 1, tambahFoto));
+        halamanBaru.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + d); baru.push(bg.iki);
+      }
+    });
+    // sisipkan dari belakang agar posisi tidak bergeser; halaman baru di akhir isi dokumen
+    if (halamanBaru.length) sisip.push({ pos: b1, xml: halamanBaru.join('') });
+    sisip.sort((a, b) => b.pos - a.pos).forEach(s => { doc = doc.slice(0, s.pos) + s.xml + doc.slice(s.pos); });
+    // namespace yang dipakai cetakan tetapi hilang di dokumen lama (mis. setelah disimpan ulang di Word)
+    const akarT = tpl.match(/<w:document[^>]*>/)[0], akarL = doc.match(/<w:document[^>]*>/)[0]; let akarB = akarL;
+    for (const m of akarT.matchAll(/\sxmlns:([\w]+)="[^"]*"/g)) if (!new RegExp('\\sxmlns:' + m[1] + '=').test(akarB)) akarB = akarB.replace(/>$/, m[0] + '>');
+    if (akarB !== akarL) doc = doc.replace(akarL, akarB);
+    if (!/Extension="jpe?g"/i.test(ct)) ct = ct.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
+    else if (!/Extension="jpeg"/i.test(ct)) ct = ct.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
+    const files = [];
+    for (const n of zl.names) {
+      if (n === 'word/document.xml') files.push({ name: n, data: doc });
+      else if (n === 'word/_rels/document.xml.rels') files.push({ name: n, data: rels });
+      else if (n === '[Content_Types].xml') files.push({ name: n, data: ct });
+      else if (!n.endsWith('/')) files.push({ name: n, data: await zl.get(n) });
+    }
+    idDasar = 900;
+    return { blob: zip(files.concat(media)), masuk, baru };
+  }
+  /* Gabungkan dokumen Bukti Dukung tambahan "(2)" ke dokumen pertama (RK sama).
+     IKI sama → baris kegiatan dokumen tambahan masuk ke tabel IKI itu (nomor melanjutkan);
+     IKI berbeda → bloknya dipindah ke halaman baru di akhir dokumen pertama.
+     o: {utama: ArrayBuffer, tambahan: ArrayBuffer} → {blob, masuk:[iki], baru:[iki]} */
+  async function gabungDokumen(o) {
+    const zu = await readZip(o.utama), zt = await readZip(o.tambahan);
+    let doc = td(await zu.get('word/document.xml')), rels = td(await zu.get('word/_rels/document.xml.rels')), ct = td(await zu.get('[Content_Types].xml'));
+    const dt = td(await zt.get('word/document.xml')), relsT = td(await zt.get('word/_rels/document.xml.rels'));
+    if (!doc || !rels || !ct || !dt || !relsT) throw new Error('Salah satu dokumen di Drive tidak bisa dibaca sebagai dokumen Word');
+    const bacaTabel = (xml, a0, a1) => potongan(xml, 'w:tbl', a0, a1).map(t => {
+      const isi = xml.slice(t.a, t.b); const rows = potongan(isi, 'w:tr').map(r => ({ a: t.a + r.a, b: t.a + r.b, teks: teksDari(isi.slice(r.a, r.b)).trim() }));
+      const iIki = rows.findIndex(r => /^Indikator\s*Kinerja/i.test(r.teks)); if (iIki < 0) return null;
+      const ikis = rows[iIki].teks.replace(/^Indikator\s*Kinerja[^:]*:?/i, '').split('\n').map(kunciIki).filter(Boolean);
+      const iCap = rows.findIndex((r, i) => i > iIki && /^\[?\s*capaian\s*\]?$/i.test(r.teks));
+      let no = 0; rows.forEach(r => { const m = r.teks.match(/^(\d+)\s*\.\s/); if (m) no = Math.max(no, Number(m[1])); });
+      return { a: t.a, b: t.b, ikis, no, item: rows.slice((iCap >= 0 ? iCap : iIki) + 1) };
+    }).filter(Boolean);
+    const u0 = doc.indexOf('<w:body>') + 8, u1 = doc.lastIndexOf('<w:sectPr');
+    const t0 = dt.indexOf('<w:body>') + 8, t1 = dt.lastIndexOf('<w:sectPr');
+    const tabU = bacaTabel(doc, u0, u1), tabT = bacaTabel(dt, t0, t1);
+    if (!tabT.length) throw new Error('Tabel RK/IKI di dokumen tambahan tidak ditemukan — gabungkan manual di Word');
+    // nomor objek & gambar baru agar tidak bentrok
+    let maks = 0; for (const m of doc.matchAll(/<(?:wp:docPr|pic:cNvPr|wps:cNvPr|wpg:cNvPr) [^>]*id="(\d+)"/g)) maks = Math.max(maks, Number(m[1]));
+    let nId = maks + 10; const cap = Date.now().toString(36); let nRel = 0; const media = [], petaRel = new Map();
+    const relT = id => { const m = relsT.match(new RegExp('<Relationship [^>]*Id="' + id + '"[^>]*/?>')); return m && m[0]; };
+    async function pindah(xml) {
+      xml = xml.replace(/<w:bookmarkStart [^>]*\/>/g, '').replace(/<w:bookmarkEnd [^>]*\/>/g, '')
+        .replace(/(<(?:wp:docPr|pic:cNvPr|wps:cNvPr|wpg:cNvPr) [^>]*id=")(\d+)"/g, (m, p) => p + (nId++) + '"');
+      const ids = new Set([...xml.matchAll(/r:(?:embed|id|link|pict)="([^"]+)"/g)].map(m => m[1]));
+      for (const id of ids) {
+        if (!petaRel.has(id)) {
+          const r = relT(id); if (!r) continue;
+          const baru = 'rIdM' + cap + '_' + (++nRel); const tgt = (r.match(/Target="([^"]+)"/) || [])[1] || ''; let tgtBaru = null;
+          if (!/TargetMode="External"/.test(r) && /^(?:\/?word\/)?media\//.test(tgt)) {
+            const asal = 'word/' + tgt.replace(/^\/?word\//, ''), data = await zt.get(asal);
+            const ext = (tgt.split('.').pop() || 'jpeg').toLowerCase(), nm = 'gabung_' + cap + '_' + nRel + '.' + ext;
+            if (data) media.push({ name: 'word/media/' + nm, data });
+            if (!new RegExp('Extension="' + ext + '"', 'i').test(ct)) ct = ct.replace('<Default ', `<Default Extension="${ext}" ContentType="${MIME[ext] || 'application/octet-stream'}"/><Default `);
+            tgtBaru = 'media/' + nm;
+          }
+          let rb = r.replace(/Id="[^"]+"/, 'Id="' + baru + '"'); if (tgtBaru) rb = rb.replace(/Target="[^"]+"/, 'Target="' + tgtBaru + '"');
+          rels = rels.replace('</Relationships>', rb.replace(/\s*\/?>$/, '/>') + '</Relationships>');
+          petaRel.set(id, baru);
+        }
+        xml = xml.split('"' + id + '"').join('"' + petaRel.get(id) + '"');
+      }
+      return xml;
+    }
+    const sisip = [], halaman = [], masuk = [], baru = [];
+    let awalBlok = t0;
+    for (const t of tabT) {
+      const k = t.ikis[0] || '';
+      const tu = tabU.find(u => t.ikis.length ? t.ikis.every(i => u.ikis.includes(i)) : !u.ikis.length);
+      if (tu && t.item.length) {
+        let n = tu.no;
+        const isi = t.item.map(r => dt.slice(r.a, r.b).replace(/(<w:t(?: [^>]*)?>\s*)(\d+)(\s*\.)/, (m, a, b, c) => /^\d+\s*\.\s/.test(r.teks) ? a + (++n) + c : m)).join('');
+        tu.no = n; sisip.push({ pos: tu.b - '</w:tbl>'.length, xml: await pindah(isi) }); masuk.push(k);
+      } else if (!tu) {
+        let blok = dt.slice(awalBlok, t.b).replace(/^\s*(?:<w:p(?: [^>]*)?>(?:(?!<\/w:p>)[\s\S])*?<w:br w:type="page"\/>[\s\S]*?<\/w:p>)/, '');
+        halaman.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + await pindah(blok)); baru.push(k);
+      }
+      awalBlok = t.b;
+    }
+    if (halaman.length) sisip.push({ pos: u1, xml: halaman.join('') });
+    sisip.sort((a, b) => b.pos - a.pos).forEach(x => { doc = doc.slice(0, x.pos) + x.xml + doc.slice(x.pos); });
+    const akarT = dt.match(/<w:document[^>]*>/)[0], akarL = doc.match(/<w:document[^>]*>/)[0]; let akarB = akarL;
+    for (const m of akarT.matchAll(/\sxmlns:([\w]+)="[^"]*"/g)) if (!new RegExp('\\sxmlns:' + m[1] + '=').test(akarB)) akarB = akarB.replace(/>$/, m[0] + '>');
+    if (akarB !== akarL) doc = doc.replace(akarL, akarB);
+    const files = [];
+    for (const n of zu.names) {
+      if (n === 'word/document.xml') files.push({ name: n, data: doc });
+      else if (n === 'word/_rels/document.xml.rels') files.push({ name: n, data: rels });
+      else if (n === '[Content_Types].xml') files.push({ name: n, data: ct });
+      else if (!n.endsWith('/')) files.push({ name: n, data: await zu.get(n) });
+    }
+    return { blob: zip(files.concat(media)), masuk, baru };
+  }
+  async function buktiDukung(o) {
+    /* o: {template, kop?, judul, nama, nip, bagian: [{rk, iki, items:[{teks, fotos:[{data,w,h}]}]}]}
+       Tiap kegiatan = baris uraian diikuti baris fotonya.
+       Setiap bagian (satu RK) menjadi satu blok sesuai cetakan, dimulai di halaman baru. */
+    picId = 1;
+    const z = await readZip(o.template);
+    const asli = td(await z.get('word/document.xml'));
+    let rels = td(await z.get('word/_rels/document.xml.rels'));
+    let ct = td(await z.get('[Content_Types].xml'));
+    const bagian = o.bagian && o.bagian.length ? o.bagian : [{ rk: o.rk, iki: o.iki, uraian: o.uraian || [], fotos: o.fotos || [] }];
+    const i0 = asli.indexOf('<w:body>') + 8, i1 = asli.lastIndexOf('<w:sectPr');
+    const blokAsli = asli.slice(i0, i1);
+    const media = []; const EMU = 914400; const maxW = 4.6 * EMU, maxH = 3.0 * EMU; let nFoto = 0;
+    const blok = bagian.map((bg, bi) => {
+      let d = blokAsli;
+      if (bi > 0) {   // salinan: nomor objek gambar unik & tanpa bookmark ganda
+        d = d.replace(/(<wp:docPr [^>]*id=")(\d+)"/g, (m, p, n) => p + (Number(n) + 1000 * bi) + '"').replace(/(<(?:wps|pic):cNvPr [^>]*id=")(\d+)"/g, (m, p, n) => p + (Number(n) + 1000 * bi) + '"')
+          .replace(/<w:bookmarkStart [^>]*\/>/g, '').replace(/<w:bookmarkEnd [^>]*\/>/g, '');
+        // garis bawah kop (gambar) diganti garis paragraf agar tampil konsisten di halaman berikutnya
+        const garis = paraDengan(d, '(?:mc:AlternateContent|wpg:wgp)');
+        if (garis) d = d.replace(garis, '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:ind w:left="-27"/></w:pPr></w:p>');
+      }
+      d = d.replace('{{JUDUL}}', x(o.judul)).replace('{{NAMA}}', x(o.nama)).replace('{{NIP}}', x(o.nip)).replace('{{RK}}', xBaris(bg.rk || '')).replace('{{IKI}}', xBaris(bg.iki || ''));
+      // Baris uraian + baris foto diulang untuk setiap kegiatan: uraian 1, foto 1, uraian 2, foto 2, ...
+      const items = bg.items || (bg.uraian || []).map((t, i) => ({ teks: t, fotos: i === 0 ? (bg.fotos || []) : [] }));
+      const rowU = barisDengan(d, '{{URAIAN}}'), rowF = barisDengan(d, '{{FOTO}}');
+      if (rowU && rowF) {
+        const isi = (items.length ? items : [{ teks: '-', fotos: [] }]).map((it, i) => {
+          let u = rowU.replace('{{NO}}. ', items.length ? (i + 1) + '. ' : '').replace('{{URAIAN}}', x(it.teks));
+          const pf = paraDengan(rowF, '\\{\\{FOTO\\}\\}');
+          let fx = '';
+          (it.fotos || []).forEach((f, j) => {
+            nFoto++; const rId = 'rIdFoto' + nFoto, name = 'bukti_foto' + nFoto + '.jpeg';
+            media.push({ name: 'word/media/' + name, data: dataUrlBytes(f.data) });
+            rels = rels.replace('</Relationships>', `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/></Relationships>`);
+            const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
+            fx += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
+          });
+          if (fx) fx += '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:p>';
+          else fx = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t>(tidak ada foto)</w:t></w:r></w:p>';
+          // beberapa foto: baris foto boleh terpotong antarhalaman agar tidak menyisakan halaman kosong
+          const rf = (it.fotos || []).length > 1 ? rowF.replace(/<w:cantSplit\/>/g, '') : rowF;
+          return u + rf.replace(pf, fx);
+        }).join('');
+        d = d.replace(rowF, '').replace(rowU, isi);
+      }
+      return d;
+    });
+    // pemisah halaman: sisipkan di paragraf terakhir setiap blok kecuali blok terakhir
+    for (let i = 0; i < blok.length - 1; i++) blok[i] = blok[i].replace(/<\/w:p>\s*$/, '<w:r><w:br w:type="page"/></w:r></w:p>');
+    const doc = asli.slice(0, i0) + blok.join('') + asli.slice(i1);
+    if (!/Extension="jpeg"/i.test(ct)) ct = ct.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
+    // Kop surat unggahan admin menggantikan kop bawaan cetakan
+    const ganti = {};
+    if (o.kop && o.kop.headerXml) {
+      const m = rels.match(/<Relationship [^>]*relationships\/header"[^>]*>/) || rels.match(/<Relationship [^>]*Type="[^"]*\/header"[^>]*>/);
+      const tgt = m && (m[0].match(/Target="([^"]+)"/) || [])[1];
+      if (tgt) {
+        const hn = 'word/' + tgt.replace(/^\/?word\//, ''), hr = 'word/_rels/' + hn.split('/').pop() + '.rels';
+        ganti[hn] = o.kop.headerXml; ganti[hr] = o.kop.hrels || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+        (o.kop.media || []).forEach(md => media.push({ name: 'word/media/' + md.name, data: unb64(md.b64) }));
+        new Set((o.kop.media || []).map(md => md.name.split('.').pop().toLowerCase())).forEach(e => { if (!new RegExp('Extension="' + e + '"', 'i').test(ct)) ct = ct.replace('<Default ', `<Default Extension="${e}" ContentType="${MIME[e] || 'application/octet-stream'}"/><Default `); });
+        if (o.kop.styles) {
+          let st = td(await z.get('word/styles.xml'));
+          const tambah = (o.kop.styles.match(/<w:style [\s\S]*?<\/w:style>/g) || []).filter(x => { const id = (x.match(/w:styleId="([^"]+)"/) || [])[1]; return id && !st.includes('w:styleId="' + id + '"'); }).join('');
+          if (tambah) ganti['word/styles.xml'] = st.replace('</w:styles>', tambah + '</w:styles>');
+        }
+      }
+    }
+    const files = [];
+    for (const n of z.names) {
+      if (n === 'word/document.xml') files.push({ name: n, data: doc });
+      else if (n === 'word/_rels/document.xml.rels') files.push({ name: n, data: rels });
+      else if (n === '[Content_Types].xml') files.push({ name: n, data: ct });
+      else if (ganti[n] != null) { files.push({ name: n, data: ganti[n] }); delete ganti[n]; }
+      else if (!n.endsWith('/')) files.push({ name: n, data: await z.get(n) });
+    }
+    Object.entries(ganti).forEach(([n, d]) => files.push({ name: n, data: d }));
+    return zip(files.concat(media));
   }
 
-  window.DOCX = { build, zip, p, run, tc, tr, tbl, img, laporan, extractKop };
+
+  /* ---------- Laporan Perjalanan Dinas (pengawasan / pendataan lapangan) ----------
+     o: {template, jenis, nomor, tglSt, nama, periode, baris:[{tanggal, uraian, masalah, solusi}],
+         tempatTgl, jabatan, ketua, nipKetua, petugas, nipPetugas, fotos:[{data,w,h,ket}]} */
+  /* Batas bawah gambar/bentuk "mengambang" di kop (twip dari tepi atas kertas).
+     Gambar mengambang tidak mendorong isi halaman ke bawah, sehingga isi bisa tertimpa kop di setiap halaman. */
+  function batasKopMengambang(hx, atasMargin, jarakHeader) {
+    let maks = 0;
+    // perkiraan tinggi paragraf header sebelum paragraf tempat gambar ditambatkan (untuk posisi "relatif paragraf")
+    const ps = String(hx || '').match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []; const tinggiP = p => { const sz = Math.max(22, ...(p.match(/<w:sz w:val="(\d+)"/g) || []).map(x => +x.match(/\d+/)[0]).filter(v => !/<wp:anchor/.test(p) || v)); const sp = p.match(/<w:spacing [^>]*>/); const at = n => +((sp && sp[0].match(new RegExp('w:' + n + '="(\\d+)"')) || [])[1] || 0); const ln = sp && /lineRule="auto"/.test(sp[0]) && at('line') ? at('line') / 240 : 1; return sz * 10 * 1.17 * ln + at('before') + at('after'); };
+    const geser = []; let akum = 0; ps.forEach(p => { if (/<wp:anchor/.test(p)) geser.push(akum); akum += tinggiP(p); });
+    let ke = 0;
+    (String(hx || '').match(/<wp:anchor[\s\S]*?<\/wp:anchor>/g) || []).forEach(a => {
+      const gp = geser[Math.min(ke++, geser.length - 1)] || 0;
+      const cy = +((a.match(/<wp:extent cx="\d+" cy="(\d+)"/) || [])[1] || 0); if (!cy) return;
+      const pv = a.match(/<wp:positionV relativeFrom="([^"]+)">([\s\S]*?)<\/wp:positionV>/); const rel = pv ? pv[1] : 'paragraph';
+      const off = pv && /<wp:posOffset>/.test(pv[2]) ? +(pv[2].match(/<wp:posOffset>(-?\d+)<\/wp:posOffset>/) || [])[1] / 635 : 0;
+      const al = pv && (pv[2].match(/<wp:align>([^<]+)<\/wp:align>/) || [])[1];
+      if (/^(bottomMargin|insideMargin|outsideMargin)$/.test(rel)) return;
+      let atas = rel === 'page' || rel === 'topMargin' ? off : rel === 'margin' ? atasMargin + off : jarakHeader + gp + off;
+      if (al && (rel === 'page' || rel === 'topMargin')) atas = al === 'top' ? 0 : al === 'center' ? Math.max(0, (rel === 'topMargin' ? atasMargin : 0) / 2 - cy / 1270) : atas;
+      if (/behindDoc="1"/.test(a) && cy / 635 > 6000) return;   // gambar latar seukuran kertas (watermark) diabaikan
+      maks = Math.max(maks, atas + cy / 635 + (+((a.match(/distB="(\d+)"/) || [])[1] || 0)) / 635);
+    });
+    return Math.round(maks);
+  }
+  async function laporanDinas(o) {
+    picId = 1;
+    const z = await readZip(o.template);
+    const asli = td(await z.get('word/document.xml'));
+    let rels = td(await z.get('word/_rels/document.xml.rels'));
+    let ct = td(await z.get('[Content_Types].xml'));
+    const F = '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="000000"/>';
+    const R = (t, sz, extra = '') => `<w:r><w:rPr>${F}${extra}${sz ? `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+    const P = (isi, ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${isi}</w:p>`;
+    const TAB = sz => `<w:r><w:rPr>${F}${sz ? `<w:sz w:val="${sz}"/>` : ''}</w:rPr><w:tab/></w:r>`;
+    const sp0 = '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>';
+    let b = '';
+    // Judul
+    // dua baris kosong agar judul tidak menempel/tertutup kop
+    const kosong = P('<w:r><w:rPr>' + F + '<w:sz w:val="20"/></w:rPr></w:r>', sp0 + '<w:rPr><w:sz w:val="20"/></w:rPr>');
+    b += '<!--SPASI_KOP-->';
+    b += P(R('LAPORAN PERJALANAN DINAS ' + String(o.jenis || '').toUpperCase(), 20), sp0 + '<w:jc w:val="right"/>');
+    b += P('', sp0);
+    // Identitas
+    [['Nomor Surat Tugas', o.nomor], ['Tanggal Surat Tugas', o.tglSt], ['Nama Petugas', o.nama], ['Periode Penugasan', o.periode]].forEach(([l, v]) =>
+      b += P(R(l, 20) + TAB(20) + R(': ' + (v || ''), 20), '<w:tabs><w:tab w:val="left" w:pos="2410"/></w:tabs><w:spacing w:after="0"/><w:ind w:left="2552" w:hanging="2552"/>'));
+    b += P('', sp0);
+    // Tabel kegiatan
+    const lebar = [523, 1178, 2929, 2360, 2360];
+    const sel = (i, isi, jc = 'both') => `<w:tc><w:tcPr><w:tcW w:w="${lebar[i]}" w:type="dxa"/></w:tcPr>${isi || P('', sp0 + `<w:jc w:val="${jc}"/>`)}</w:tc>`;
+    const teksSel = (t, jc = 'both') => P(R(t, 20), '<w:spacing w:after="0"/>' + `<w:jc w:val="${jc}"/>`);
+    // teks bebas: baris diawali "-", "•", atau "*" menjadi butir; baris lain paragraf biasa
+    const blokTeks = t => {
+      const L = String(t || '').split(/\r?\n/).map(s => s.trimEnd()).filter((s, i, a) => s.trim() || (i && i < a.length - 1));
+      if (!L.length) return '';
+      return L.map(s => { const m = s.match(/^\s*[-•*]\s+(\S.*)$/);
+        return m ? P(R(m[1], 20), '<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="24"/></w:numPr><w:spacing w:after="0"/><w:ind w:left="360" w:hanging="270"/><w:jc w:val="left"/>')
+          : P(R(s, 20), '<w:spacing w:after="0"/><w:jc w:val="both"/>'); }).join('');
+    };
+    const kepala = ['No', 'Tanggal', 'Uraian Kegiatan', 'Permasalahan', 'Solusi'];
+    let tb = `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="9350" w:type="dxa"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${lebar.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+    tb += '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + kepala.map((h, i) => sel(i, teksSel(h, 'center'))).join('') + '</w:tr>';
+    tb += '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + kepala.map((h, i) => sel(i, teksSel('(' + (i + 1) + ')', 'center'))).join('') + '</w:tr>';
+    (o.baris && o.baris.length ? o.baris : [{}]).forEach((r, i) => {
+      tb += '<w:tr><w:trPr><w:trHeight w:val="1200"/></w:trPr>' + sel(0, teksSel(o.baris && o.baris.length ? String(i + 1) : '', 'left')) + sel(1, teksSel(r.tanggal || '', 'left')) +
+        sel(2, blokTeks(r.uraian)) + sel(3, blokTeks(r.masalah)) + sel(4, blokTeks(r.solusi || (o.baris && o.baris.length ? '-' : ''))) + '</w:tr>';
+    });
+    tb += '</w:tbl>';
+    b += tb;
+    // Tanda tangan (kolom kiri: Mengetahui / Ketua Tim; kanan: Petugas)
+    const tabsTtd = '<w:tabs><w:tab w:val="center" w:pos="1843"/><w:tab w:val="center" w:pos="7230"/></w:tabs><w:spacing w:after="0" w:line="240" w:lineRule="auto"/>';
+    b += P('', sp0);
+    b += P(TAB() + TAB() + R(o.tempatTgl || ''), tabsTtd + '<w:keepNext/>');
+    b += P(TAB() + R('Mengetahui'), tabsTtd + '<w:keepNext/>');
+    b += P(TAB() + R(o.jabatan || '') + TAB() + R('Petugas'), tabsTtd + '<w:keepNext/>');
+    for (let i = 0; i < 4; i++) b += P('', tabsTtd + '<w:keepNext/>');
+    b += P(TAB() + R(o.ketua || '') + TAB() + R(o.petugas || ''), tabsTtd + '<w:keepNext/>');
+    b += P(TAB() + R('NIP. ' + (o.nipKetua || '')) + TAB() + R('NIP. ' + (o.nipPetugas || '')), tabsTtd);
+    // Lampiran dokumentasi: 2 foto per baris
+    const fotos = o.fotos || [];
+    if (fotos.length) {
+      b += P('<w:r><w:br w:type="page"/></w:r>', sp0);
+      b += P(R('Lampiran Dokumentasi'), '<w:spacing w:after="160"/>');
+      const EMU = 914400, maxW = 2.85 * EMU, maxH = 2.6 * EMU; const media = [];
+      const sel2 = isi => `<w:tc><w:tcPr><w:tcW w:w="4675" w:type="dxa"/></w:tcPr>${isi}</w:tc>`;
+      let ft = `<w:tbl><w:tblPr><w:tblW w:w="9350" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="4675"/><w:gridCol w:w="4675"/></w:tblGrid>`;
+      for (let i = 0; i < fotos.length; i += 2) {
+        ft += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+        for (let j = i; j < i + 2; j++) {
+          const f = fotos[j];
+          if (!f) { ft += sel2(P('', sp0)); continue; }
+          const rId = 'rIdLpd' + (j + 1), nm = 'lpd_foto' + (j + 1) + '.jpeg';
+          media.push({ name: 'word/media/' + nm, data: dataUrlBytes(f.data) });
+          rels = rels.replace('</Relationships>', `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${nm}"/></Relationships>`);
+          const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
+          ft += sel2(P(imgNs(rId, Math.round(w), Math.round(h)), '<w:spacing w:before="120" w:after="40"/><w:jc w:val="center"/>') +
+            (f.ket ? P(R(f.ket, 16, '<w:i/>'), '<w:spacing w:after="160"/><w:jc w:val="center"/>') : P('', '<w:spacing w:after="120"/>')));
+        }
+        ft += '</w:tr>';
+      }
+      b += ft + '</w:tbl>';
+      if (!/Extension="jpeg"/i.test(ct)) ct = ct.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
+      o._media = media;
+    }
+    // paragraf penanda {{ISI}} (Word bisa memecah teksnya menjadi beberapa bagian)
+    let doc = asli, ketemu = false;
+    doc = doc.replace(/<w:p(?: [^>]*[^/])?>(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/g, p => { if (ketemu) return p; const t = (p.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join(''); if (t.includes('{{ISI}}')) { ketemu = true; return b; } return p; });
+    if (!ketemu) { const i = doc.lastIndexOf('<w:sectPr'); doc = doc.slice(0, i) + b + doc.slice(i); }
+    // Kop & footer unggahan admin (khusus laporan perjalanan dinas)
+    const ganti = {}, tambahMedia = [];
+    const pasangMedia = list => (list || []).forEach(md => { tambahMedia.push({ name: 'word/media/' + md.name, data: unb64(md.b64) }); const e = md.name.split('.').pop().toLowerCase(); if (!new RegExp('Extension="' + e + '"', 'i').test(ct)) ct = ct.replace('<Default ', `<Default Extension="${e}" ContentType="${MIME[e] || 'application/octet-stream'}"/><Default `); });
+    let gayaTambah = '';
+    if (o.kop && o.kop.xml) {
+      const m = rels.match(/<Relationship [^>]*\/header"[^>]*>/); const tgt = m && (m[0].match(/Target="([^"]+)"/) || [])[1];
+      if (tgt) { const hn = 'word/' + tgt.replace(/^\/?word\//, ''); ganti[hn] = o.kop.xml; ganti['word/_rels/' + hn.split('/').pop() + '.rels'] = o.kop.rels || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'; pasangMedia(o.kop.media); gayaTambah += o.kop.styles || ''; }
+    }
+    if (o.footer && o.footer.xml) {
+      ganti['word/footer_dinas.xml'] = o.footer.xml; ganti['word/_rels/footer_dinas.xml.rels'] = o.footer.rels || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+      rels = rels.replace('</Relationships>', '<Relationship Id="rIdFooterDinas" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer_dinas.xml"/></Relationships>');
+      ct = ct.replace('</Types>', '<Override PartName="/word/footer_dinas.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
+      doc = doc.replace(/<w:footerReference[^>]*\/>/g, '').replace(/(<w:headerReference[^>]*\/>)/, '$1<w:footerReference w:type="default" r:id="rIdFooterDinas"/>');
+      pasangMedia(o.footer.media); gayaTambah += o.footer.styles || '';
+    }
+    // Margin atas otomatis: isi setiap halaman (termasuk lampiran dokumentasi & lanjutan tabel) dimulai di bawah kop
+    {
+      const m = rels.match(/<Relationship [^>]*\/header"[^>]*>/); const tgt = m && (m[0].match(/Target="([^"]+)"/) || [])[1];
+      const hn = tgt ? 'word/' + tgt.replace(/^\/?word\//, '') : null;
+      const hx = hn ? (ganti[hn] != null ? ganti[hn] : (z.names.includes(hn) ? td(await z.get(hn)) : '')) : '';
+      const pm = doc.match(/<w:pgMar [^>]*\/>/); let naik = false;
+      if (pm && hx) {
+        const atr = n => +((pm[0].match(new RegExp('w:' + n + '="(-?\\d+)"')) || [])[1] || 0);
+        // kop unggahan membawa margin dokumen asalnya (tempat kop itu dirancang): pakai jarak atas & header-nya
+        const km = o.kop && o.kop.xml && o.kop.pgMar ? o.kop.pgMar : '', ka = n => +((km.match(new RegExp('w:' + n + '="(-?\\d+)"')) || [])[1] || 0);
+        let pm2 = pm[0]; if (ka('header')) pm2 = pm2.replace(/w:header="-?\d+"/, 'w:header="' + ka('header') + '"');
+        const atas0 = atr('top') || 1440, jh = ka('header') || atr('header') || 720, batas = batasKopMengambang(hx, Math.max(atas0, ka('top')), jh);
+        const atas = Math.max(atas0, Math.abs(ka('top')), batas ? batas + 340 : 0);
+        if (atas > atas0) { pm2 = pm2.replace(/w:top="-?\d+"/, 'w:top="' + atas + '"'); naik = true; }
+        if (pm2 !== pm[0]) doc = doc.replace(pm[0], pm2);
+      }
+      doc = doc.replace('<!--SPASI_KOP-->', naik ? '' : kosong + kosong);
+    }
+    if (gayaTambah) {
+      const st = td(await z.get('word/styles.xml'));
+      const tambah = (gayaTambah.match(/<w:style [\s\S]*?<\/w:style>/g) || []).filter((g, i, arr) => { const id = (g.match(/w:styleId="([^"]+)"/) || [])[1]; return id && !st.includes('w:styleId="' + id + '"') && arr.findIndex(y => y.includes('w:styleId="' + id + '"')) === i; }).join('');
+      if (tambah) ganti['word/styles.xml'] = st.replace('</w:styles>', tambah + '</w:styles>');
+    }
+    const files = [];
+    for (const n of z.names) {
+      if (n === 'word/document.xml') files.push({ name: n, data: doc });
+      else if (n === 'word/_rels/document.xml.rels') files.push({ name: n, data: rels });
+      else if (n === '[Content_Types].xml') files.push({ name: n, data: ct });
+      else if (ganti[n] != null) { files.push({ name: n, data: ganti[n] }); delete ganti[n]; }
+      else if (!n.endsWith('/')) files.push({ name: n, data: await z.get(n) });
+    }
+    Object.entries(ganti).forEach(([n, d]) => files.push({ name: n, data: d }));
+    return zip(files.concat(o._media || [], tambahMedia));
+  }
+  window.DOCX = { build, zip, p, run, tc, tr, tbl, img, laporan, extractKop, extractBagian, buktiDukung, gabungBukti, gabungDokumen, laporanDinas, zipBerkas: files => { const b = zip(files); return new Blob([b], { type: 'application/zip' }); } };
 })();
