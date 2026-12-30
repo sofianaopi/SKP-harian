@@ -1,7 +1,7 @@
 FITUR BERKAS KEGIATAN (PDF, WORD, EXCEL) — CARA PASANG
 =======================================================
 
-Fitur ini menambahkan tombol 📎 di Catat Kegiatan untuk melampirkan berkas PDF, Word, dan Excel.
+Tombol 📎 di Catat Kegiatan sekarang menerima foto DAN berkas PDF, Word, Excel (tetap 2 ikon: 📎 dan 📷).
 Berkas disimpan ke Google Drive. Link-nya ditulis di bawah uraian kegiatan pada dokumen Bukti Dukung
 (tulisan "Lampiran: nama-berkas" yang bisa diklik).
 
@@ -15,6 +15,7 @@ LANGKAH 1 — Database (Supabase)
   3. Hanya menambah satu kolom baru bernama "berkas" pada tabel kegiatan.
 
 LANGKAH 2 — Apps Script (akun bpskotakendari.26)
+  (Jika sudah memakai Code.gs lengkap yang dikirim lewat chat, langkah ini SELESAI — lewati.)
   1. Buka script.google.com, lalu proyek "SKP Harian Drive" / SAKTI.
   2. Klik "+" di samping Files, pilih Script, beri nama TambahanBerkas.
   3. Tempel SEMUA isi file google-apps-script/TAMBAHAN-BERKAS.gs.
@@ -41,3 +42,8 @@ CATATAN
     batas yang bisa diterima Apps Script.
   • Menghapus kegiatan juga menghapus berkasnya dari Drive. Berkas yang sudah masuk dokumen
     Bukti Dukung tidak ikut terhapus dari dokumen itu, tetapi link-nya akan rusak jika file dihapus.
+
+PRATINJAU DOKUMEN (halaman Upload)
+  • Tombol 👁 Lihat di setiap baris menampilkan dokumen Bukti Dukung di dalam aplikasi,
+    tanpa mengunduh dan tanpa menyimpan ke Drive.
+  • Memakai pustaka vendor/docx-preview.min.js dan vendor/jszip.min.js (ikut di paket, wajib diunggah).

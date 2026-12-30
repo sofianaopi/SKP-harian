@@ -1378,6 +1378,31 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   const kunciPb = (g, p) => (profil.username || profil.id || '') + '|' + namaDok(g, p);
   async function muatPerbaikan() { try { perbaikan = new Map((await PB.semua() || []).map(x => [x.kunci, x])); } catch (e) { perbaikan = new Map(); } }
   const pbDari = (g, p) => perbaikan && perbaikan.get(kunciPb(g, p));
+  /* Pratinjau dokumen di dalam aplikasi (docx-preview, dimuat saat pertama dipakai) */
+  let pustakaLihat = null;
+  const muatSkrip = src => new Promise((res, rej) => { const t = document.createElement('script'); t.src = src; t.onload = res; t.onerror = () => rej(new Error('Gagal memuat ' + src)); document.head.appendChild(t); });
+  const siapLihat = () => pustakaLihat || (pustakaLihat = (async () => { if (!window.JSZip) await muatSkrip('vendor/jszip.min.js'); if (!window.docx || !window.docx.renderAsync) await muatSkrip('vendor/docx-preview.min.js'); })().catch(e => { pustakaLihat = null; throw e; }));
+  // halaman A4 diperkecil agar pas di layar HP (tanpa geser ke samping)
+  function pasLebar(box) {
+    const w = box.querySelector('.docx-wrapper'), pg = box.querySelector('section.docx'); if (!w || !pg) return;
+    w.style.zoom = ''; w.style.padding = '12px'; w.style.background = '#e9ecef';
+    const skala = Math.min(1, (box.clientWidth - 8) / (pg.offsetWidth + 24)); if (skala < 1) w.style.zoom = skala;
+  }
+  window.addEventListener('resize', () => { const b = $('pvIsi'); if (b && $('mPratinjau').classList.contains('on')) pasLebar(b); });
+  async function lihatDok(i) {
+    const sb = S.sibuk('Menyiapkan pratinjau…');
+    try {
+      const p = periode(); const g = kelompok(kegiatan.filter(k => k.tanggal >= p.dari && k.tanggal <= p.sampai))[i]; if (!g) return;
+      const [r] = await Promise.all([dokumenUntuk(g, p), siapLihat()]);
+      const box = $('pvIsi'); box.innerHTML = ''; $('pvJ').textContent = r.nama;
+      await window.docx.renderAsync(r.blob, box, null, { inWrapper: true, ignoreLastRenderedPageBreak: false, breakPages: true });
+      box.querySelectorAll('a[href]').forEach(a => { if (a.href.startsWith(location.origin)) { a.removeAttribute('href'); return; } a.target = '_blank'; a.rel = 'noopener'; });
+      $('mPratinjau').classList.add('on'); box.scrollTop = 0; pasLebar(box);
+    } catch (x) { console.error(x); S.toast('Pratinjau gagal: ' + (x && x.message || x), 5000); }
+    finally { sb.selesai(); }
+  }
+  const tutupLihat = () => { $('mPratinjau').classList.remove('on'); $('pvIsi').innerHTML = ''; };
+  document.addEventListener('click', e => { if (e.target.id === 'mPratinjau' || e.target.closest('#pvTutup')) tutupLihat(); });
   async function dokumenUntuk(g, p) {   // versi perbaikan bila ada, kalau tidak dibuat otomatis
     const pb = pbDari(g, p); if (pb) return { blob: pb.blob, nama: namaDok(g, p), perbaikan: pb };
     return buatBukti(g, p);
@@ -1424,7 +1449,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     let html = '';
     if (!grup.length) html = '<div class="kosong">Belum ada kegiatan pada periode ini.<br>Catat lewat menu <a href="input.html">Input</a> dengan memilih bidang.</div>';
     else html = '<div class="tabel-wrap"><table class="t"><thead><tr><th>Bidang</th><th>RK (1 dokumen)</th><th class="num">Kegiatan</th><th class="num">Foto</th><th></th></tr></thead><tbody>' +
-      grup.map((g, i) => `<tr><td>${S.esc(g.bidang)}</td><td style="font-size:12.5px">${g.rk ? '🎯 ' + S.esc(g.rk.nama.length > 90 ? g.rk.nama.slice(0, 88) + '…' : g.rk.nama) + (g.rks.length > 1 ? ' <span style="color:#2E75B6">(' + g.rks.length + ' IKI)</span>' : '') : '<span style="color:#B45309">⚠ Tanpa RK — RK & IKI kosong</span>'}<div style="color:var(--teks2);font-size:11.5px;margin-top:3px;word-break:break-all"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg> ${S.esc(namaDok(g, p))}</div>${infoGabung(g, p)}${infoPb(g, p, i)}</td><td class="num">${g.ks.length}</td><td class="num">${g.ks.reduce((a, k) => a + (k.fotoIds || []).length, 0)}</td><td style="text-align:right;white-space:nowrap"><button class="btn kecil" data-unduh="${i}" type="button" title="${pbDari(g, p) ? 'Unduh versi perbaikan yang terakhir diunggah' : 'Unduh dokumen untuk diperiksa / diperbaiki di Word'}">⬇ Unduh${pbDari(g, p) ? ' perbaikan' : ''}</button> <button class="btn kecil" data-unggahpb="${i}" type="button" title="Unggah dokumen yang sudah diperbaiki di Word">⬆ Unggah perbaikan</button> ${adaDrive() ? `<button class="btn kecil" data-drive="${i}" type="button" style="color:#0b6b3a" title="Simpan dokumen & foto ke Google Drive lalu hapus kegiatan & foto ini dari aplikasi"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan &amp; arsipkan</button>` : ''}</td></tr>`).join('') +
+      grup.map((g, i) => `<tr><td>${S.esc(g.bidang)}</td><td style="font-size:12.5px">${g.rk ? '🎯 ' + S.esc(g.rk.nama.length > 90 ? g.rk.nama.slice(0, 88) + '…' : g.rk.nama) + (g.rks.length > 1 ? ' <span style="color:#2E75B6">(' + g.rks.length + ' IKI)</span>' : '') : '<span style="color:#B45309">⚠ Tanpa RK — RK & IKI kosong</span>'}<div style="color:var(--teks2);font-size:11.5px;margin-top:3px;word-break:break-all"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg> ${S.esc(namaDok(g, p))}</div>${infoGabung(g, p)}${infoPb(g, p, i)}</td><td class="num">${g.ks.length}</td><td class="num">${g.ks.reduce((a, k) => a + (k.fotoIds || []).length, 0)}</td><td style="text-align:right;white-space:nowrap"><button class="btn kecil" data-pratinjau="${i}" type="button" title="Lihat dokumen tanpa mengunduh">👁 Lihat</button> <button class="btn kecil" data-unduh="${i}" type="button" title="${pbDari(g, p) ? 'Unduh versi perbaikan yang terakhir diunggah' : 'Unduh dokumen untuk diperiksa / diperbaiki di Word'}">⬇ Unduh${pbDari(g, p) ? ' perbaikan' : ''}</button> <button class="btn kecil" data-unggahpb="${i}" type="button" title="Unggah dokumen yang sudah diperbaiki di Word">⬆ Unggah perbaikan</button> ${adaDrive() ? `<button class="btn kecil" data-drive="${i}" type="button" style="color:#0b6b3a" title="Simpan dokumen & foto ke Google Drive lalu hapus kegiatan & foto ini dari aplikasi"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan &amp; arsipkan</button>` : ''}</td></tr>`).join('') +
       `</tbody></table></div><div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn utama" type="button" id="btnZip">Unduh semua (${grup.length} dokumen, .zip)</button>${adaDrive() ? `<button class="btn" type="button" id="btnDriveSemua" style="color:#0b6b3a;border-color:#9fd3b5"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan semua ke Drive &amp; arsipkan (${grup.length})</button>` : ''}</div>`;
     if (grup.length && adaDrive()) html += `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f1d39a;font-size:13px;color:#7a4b00">ℹ️ Setelah disimpan ke Drive, data di <b>Catat Kegiatan</b> akan dihapus. Data tetap dapat diakses melalui link Drive.</div>`;
     if (tanpa) html += `<p style="font-size:13px;color:#8a5300;margin:12px 0 0">⚠ ${tanpa} kegiatan belum memilih bidang sehingga tidak masuk dokumen. Lengkapi lewat ikon pensil di <a href="#dashboard">Dashboard</a>.</p>`;
@@ -1674,6 +1699,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       finally { if (sb) sb.selesai(); if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = lama; } }
       return;
     }
+    const bl = e.target.closest('[data-pratinjau]'); if (bl) { lihatDok(+bl.dataset.pratinjau); return; }
     const b1 = e.target.closest('[data-unduh]'), bz = e.target.closest('#btnZip'); if (!b1 && !bz) return;
     const btn = b1 || bz; const lama = btn.textContent; btn.disabled = true; btn.textContent = 'Menyusun…';
     const sb = S.sibuk('Menyusun dokumen Word…');
@@ -2088,5 +2114,10 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   });
 })();
 </script>
+<div class="modal" id="mPratinjau" style="z-index:9999"><div class="isi" role="dialog" aria-labelledby="pvJ" style="max-width:960px;width:96vw;height:92vh;display:flex;flex-direction:column;padding:12px">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b id="pvJ" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">Pratinjau dokumen</b><button class="btn kecil" type="button" id="pvTutup">✕ Tutup</button></div>
+  <div id="pvIsi" style="flex:1;overflow:auto;background:#e9ecef;border-radius:8px;-webkit-overflow-scrolling:touch"></div>
+  <small style="color:var(--teks2);margin-top:6px">Pratinjau bisa sedikit berbeda dengan tampilan di Word. Dokumen belum disimpan ke Drive.</small>
+</div></div>
 </body>
 </html>

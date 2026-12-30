@@ -166,17 +166,15 @@
   <div class="bar">
     <div class="kolom">
       <textarea id="teks" rows="1" placeholder="Ketik kegiatan hari ini…" aria-label="Uraian kegiatan"></textarea>
-      <button class="ikon-btn" id="btnLampir" title="Lampirkan foto bukti" aria-label="Lampirkan foto"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v10.6a4.5 4.5 0 0 1-9 0V5.5a3 3 0 0 1 6 0v10.4a1.5 1.5 0 0 1-3 0V6.5H9v9.4a3 3 0 0 0 6 0V5.5a4.5 4.5 0 0 0-9 0v11.6a6 6 0 0 0 12 0V6.5h-1.5z"/></svg></button>
-      <button class="ikon-btn" id="btnBerkas" title="Lampirkan berkas PDF, Word, atau Excel" aria-label="Lampirkan berkas"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 1.5L18.5 8H14zM8 13h8v1.5H8zm0 3h8v1.5H8z"/></svg></button>
+      <button class="ikon-btn" id="btnLampir" title="Lampirkan foto atau berkas (PDF, Word, Excel)" aria-label="Lampirkan foto atau berkas"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v10.6a4.5 4.5 0 0 1-9 0V5.5a3 3 0 0 1 6 0v10.4a1.5 1.5 0 0 1-3 0V6.5H9v9.4a3 3 0 0 0 6 0V5.5a4.5 4.5 0 0 0-9 0v11.6a6 6 0 0 0 12 0V6.5h-1.5z"/></svg></button>
       <button class="ikon-btn" id="btnKamera" title="Ambil foto" aria-label="Ambil foto"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></button>
     </div>
     <button id="kirim" aria-label="Kirim"><svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg></button>
   </div>
-  <div id="zonaLepas" aria-hidden="true"><div><svg viewBox="0 0 24 24"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6h-2zm-6 .67 2.59-2.58L17 12.5l-5 5-5-5 1.41-1.41L11 13.67V3h2v10.67z"/></svg><b>Lepaskan foto di sini</b><small>Foto akan dilampirkan ke kegiatan</small></div></div>
-  <input type="file" id="fileGaleri" accept="image/*" multiple hidden>
+  <div id="zonaLepas" aria-hidden="true"><div><svg viewBox="0 0 24 24"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6h-2zm-6 .67 2.59-2.58L17 12.5l-5 5-5-5 1.41-1.41L11 13.67V3h2v10.67z"/></svg><b>Lepaskan foto atau berkas di sini</b><small>Foto, PDF, Word, atau Excel dilampirkan ke kegiatan</small></div></div>
+  <input type="file" id="fileGaleri" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" multiple hidden>
   <input type="file" id="fileKamera" accept="image/*" capture="environment" hidden>
-  <input type="file" id="fileBerkas" accept=".pdf,.doc,.docx,.xls,.xlsx" multiple hidden>
-</div>
+  </div>
 
 <div class="lapis" id="lapisTgl"><div class="sheet" role="dialog" aria-label="Tanggal kegiatan">
   <h3>📅 Tanggal kegiatan</h3>
@@ -299,7 +297,7 @@
     const nearBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
     const list = kegiatan.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
     const rmap = {}; rhkList.forEach((r, i) => rmap[r.id] = { r, i });
-    let html = '<div class="info">📒 Catat kegiatan seperti mengirim pesan WhatsApp. Pilih <b>bidang</b> di atas kolom ketik — kegiatan tiap bidang menjadi satu dokumen Bukti Dukung. Banyak kegiatan sekaligus? Ketuk ikon tabel ▦ di atas untuk impor dari Excel, lampirkan foto bukti dengan 📎 atau 📷' + (matchMedia('(pointer:fine)').matches ? ', atau langsung <b>tempel screenshot dengan Ctrl+V</b>' : '') + ', dan ketuk pesan untuk mengubah atau menghapus.</div>';
+    let html = '<div class="info">📒 Catat kegiatan seperti mengirim pesan WhatsApp. Pilih <b>bidang</b> di atas kolom ketik — kegiatan tiap bidang menjadi satu dokumen Bukti Dukung. Banyak kegiatan sekaligus? Ketuk ikon tabel ▦ di atas untuk impor dari Excel, lampirkan foto atau berkas (PDF, Word, Excel) dengan 📎, foto kamera dengan 📷' + (matchMedia('(pointer:fine)').matches ? ', atau langsung <b>tempel screenshot dengan Ctrl+V</b>' : '') + ', dan ketuk pesan untuk mengubah atau menghapus.</div>';
     let last = null, lastTs = 0;
     // ijin/cuti tampil di linimasa pada tanggal mulainya (data dari tabel "ijin", bukan kegiatan)
     const show = list.slice(-400).concat(ijinList.filter(ij => !list.length || ij.selesai >= list[Math.max(0, list.length - 400)].tanggal).map(ij => ({ tanggal: ij.mulai, ij })))
@@ -352,8 +350,7 @@
   $('kirim').onclick = kirim;
   $('btnLampir').onclick = () => $('fileGaleri').click();
   $('btnKamera').onclick = () => $('fileKamera').click();
-  $('btnBerkas').onclick = () => $('fileBerkas').click();
-  $('fileBerkas').onchange = async () => { await tambahBerkas($('fileBerkas').files); $('fileBerkas').value = ''; };
+
   const MAKS_FOTO = 8;
   /* tambah foto dari pilih file, tempel (Ctrl+V), atau seret-lepas */
   async function tambahFoto(files, asal) {
@@ -368,7 +365,11 @@
     if (asal !== 'pilih') ta.focus();
     return n;
   }
-  [$('fileGaleri'), $('fileKamera')].forEach(inp => inp.onchange = async () => { await tambahFoto(inp.files, 'pilih'); inp.value = ''; });
+  [$('fileGaleri'), $('fileKamera')].forEach(inp => inp.onchange = async () => { await tambahLampiran(inp.files, 'pilih'); inp.value = ''; });
+  async function tambahLampiran(files, asal) {   // 📎 menerima foto dan berkas: gambar jadi foto bukti, PDF/Word/Excel diunggah ke Drive
+    files = [...files]; const gb = files.filter(f => /^image\//.test(f.type)), lain = files.filter(f => !/^image\//.test(f.type));
+    if (gb.length) await tambahFoto(gb, asal); if (lain.length) await tambahBerkas(lain);
+  }
   const lembarTerbuka = () => document.querySelector('.lapis.on, #viewer.on');
   window.addEventListener('paste', e => {
     const cd = e.clipboardData; if (!cd) return;
@@ -380,11 +381,11 @@
   });
   // seret-lepas gambar dari folder komputer ke halaman
   let seretN = 0; const zona = $('zonaLepas');
-  const adaGambar = e => [...((e.dataTransfer && e.dataTransfer.items) || [])].some(it => it.kind === 'file' && (!it.type || /^image\//.test(it.type)));
+  const adaGambar = e => [...((e.dataTransfer && e.dataTransfer.items) || [])].some(it => it.kind === 'file');
   window.addEventListener('dragenter', e => { if (!adaGambar(e) || lembarTerbuka()) return; e.preventDefault(); seretN++; zona.classList.add('on'); });
   window.addEventListener('dragover', e => { if (adaGambar(e) && !lembarTerbuka()) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
   window.addEventListener('dragleave', () => { if (--seretN <= 0) { seretN = 0; zona.classList.remove('on'); } });
-  window.addEventListener('drop', e => { seretN = 0; zona.classList.remove('on'); if (!e.dataTransfer || !e.dataTransfer.files.length || lembarTerbuka()) return; e.preventDefault(); tambahFoto(e.dataTransfer.files, 'seret'); });
+  window.addEventListener('drop', e => { seretN = 0; zona.classList.remove('on'); if (!e.dataTransfer || !e.dataTransfer.files.length || lembarTerbuka()) return; e.preventDefault(); tambahLampiran(e.dataTransfer.files, 'seret'); });
   if (matchMedia('(pointer:fine)').matches) ta.placeholder = 'Ketik kegiatan… (Ctrl+V untuk tempel screenshot)';
   function renderPratinjau(baruDari) {
     const p = $('pratinjau'); p.classList.toggle('on', lampiran.length + berkasBaru.length > 0); p.innerHTML = '';
