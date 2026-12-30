@@ -69,6 +69,8 @@
       if (s === 'kegiatan') return cek(await c.from('kegiatan').select('*').eq('user_id', uid).order('tanggal').limit(10000)).map(keK);
       if (s === 'rhk') return urutRk(cek(await c.from('rk').select('*').or('user_id.eq.' + uid + ',bersama.eq.true').order('bersama', { ascending: false }).order('urutan')).map(keR));
       if (s === 'rhkBersama') return urutRk(cek(await c.from('rk').select('*').eq('bersama', true).order('urutan')).map(keR));
+      if (s === 'arsip') { const r = await c.from('kegiatan_arsip').select('*').eq('user_id', uid).order('tanggal').limit(20000); if (r.error) return [];   // kegiatan yang sudah diekspor ke Drive (hanya baca)
+        return (r.data || []).map(a => ({ id: 'arsip:' + a.id, arsip: true, tanggal: a.tanggal, tanggalAkhir: a.tanggal_akhir || null, jam: a.jam || '', teks: a.teks || '', gabung: a.gabung || null, bidang: a.bidang || null, rhkId: a.rk_id || null, rkNama: a.rk_nama || '', iki: a.iki || '', nFoto: Number(a.foto) || 0, fotoIds: [], dibuat: a.diarsip ? Date.parse(a.diarsip) : 0 })); }
       if (s === 'ringkas') return cek(await c.from('kegiatan_ringkas').select('tanggal,jumlah,foto').eq('user_id', uid)).map(r => ({ tanggal: r.tanggal, jumlah: Number(r.jumlah) || 0, foto: Number(r.foto) || 0 }));
       if (s === 'dinas') return cek(await c.from('laporan_dinas').select('*').eq('user_id', uid).order('diubah', { ascending: false })).map(keL);
       if (s === 'dokumen') return cek(await c.from('dokumen').select('*').eq('user_id', uid).order('dibuat', { ascending: false })).map(keD);

@@ -169,6 +169,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   .gab-daftar label:first-child { border-top: 0; } .gab-daftar input { width: auto; margin: 3px 0 0; } .gab-daftar small { color: var(--teks2); white-space: nowrap; margin-left: auto; }
   .pb-info .ld-hapus { border: 0; background: none; color: var(--bahaya); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
   .pb-info { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--biru-50); border: 1px solid #c9def5; font-size: 12px; color: var(--biru-700); }
+  tr.baris-arsip td { background: #eef0f2 !important; color: #66737c; } tr.baris-arsip .arsip-lbl { display: inline-block; font-size: 11px; font-weight: 700; color: #546e7a; background: #dde2e6; border-radius: 6px; padding: 1px 6px; margin-top: 3px; }
   tr.baris-gab td { background: #f6f9ff; } .gab-jml { font-size: 12px; color: var(--biru-700); font-weight: 600; } .gab-ket { font-size: 11.5px; color: var(--teks2); margin-top: 3px; }
   .gab-tanda { font-size: 12px; color: var(--biru-700); background: var(--biru-50); border-radius: 6px; padding: 3px 7px; margin-top: 4px; display: inline-flex; gap: 6px; align-items: center; }
   .gab-tanda button { border: 0; background: none; color: var(--bahaya); cursor: pointer; font: inherit; font-size: 12px; padding: 0; }
@@ -758,7 +759,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   const S = window.SKP, $ = id => document.getElementById(id);
   const now = new Date();
   let ym = S.ymd(now).slice(0, 7);
-  let kegiatan = [], ringkas = [], rhkList = [], profil = {}, kop = null, driveCfg = null, dokumen = [], ijinList = [], templateBuf = null, masuk = false;
+  let kegiatan = [], arsipKeg = [], ringkas = [], rhkList = [], profil = {}, kop = null, driveCfg = null, dokumen = [], ijinList = [], templateBuf = null, masuk = false;
   const fotoCache = new Map();
   const ambilFoto = id => { if (!fotoCache.has(id)) fotoCache.set(id, S.get('foto', id)); return fotoCache.get(id); };
 
@@ -787,7 +788,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     });
   }
 
-  async function muat() { [kegiatan, ringkas, rhkList, profil, kop, driveCfg, dokumen, ijinList] = await Promise.all([S.list('kegiatan'), S.list('ringkas').catch(() => []), S.list('rhk').catch(() => []), S.profil(), S.get('meta', 'kop').catch(() => null), S.get('meta', 'drive').catch(() => null), S.list('dokumen').catch(() => []), S.list('ijin').catch(() => [])]); }
+  async function muat() { [kegiatan, ringkas, rhkList, profil, kop, driveCfg, dokumen, ijinList] = await Promise.all([S.list('kegiatan'), S.list('ringkas').catch(() => []), S.list('rhk').catch(() => []), S.profil(), S.get('meta', 'kop').catch(() => null), S.get('meta', 'drive').catch(() => null), S.list('dokumen').catch(() => []), S.list('ijin').catch(() => [])]); arsipKeg = await S.list('arsip').catch(() => []); }
   const rhkById = id => rhkList.find(r => r.id === id);
   const urut = arr => arr.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
   const kegBulan = (m = ym) => urut(kegiatan.filter(k => k.tanggal.slice(0, 7) === m));
@@ -1172,8 +1173,15 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
       + (nPindah ? ' · ' + nPindah + ' kegiatan bulan ini tampil di bulan terakhir gabungannya' : '');
     dipilih = new Set([...dipilih].filter(id => ks.some(k => k.id === id)));
     unitRekap = susunUnit(ks);
+    // kegiatan yang sudah diekspor ke Drive: baris abu-abu, tidak bisa diubah (tanpa data-unit → tidak ikut aksi tabel)
+    const arsipT = arsipKeg.filter(a => (twMode ? twDari(a.tanggal) === twIni : a.tanggal.slice(0, 7) === ym)
+      && (!q || ((a.teks || '') + ' ' + (a.gabung || '')).toLowerCase().includes(q)) && (!f.value || (f.value === '-' ? !a.bidang : a.bidang === f.value)) && (!fr.value || (fr.value === '-' ? !a.rhkId : a.rhkId === fr.value)));
+    const arsipU = []; { const m = new Map(); arsipT.slice().sort((a, b) => (b.tanggal + b.jam).localeCompare(a.tanggal + a.jam)).forEach(a => { const kunci = a.gabung ? 'g|' + (a.bidang || '') + '|' + a.gabung : a.id; let u = m.get(kunci); if (!u) { u = { teks: a.gabung || a.teks, bidang: a.bidang, rkNama: a.rkNama, iki: a.iki, ks: [] }; m.set(kunci, u); arsipU.push(u); } u.ks.push(a); }); }
+    const htmlArsip = arsipU.map(u => { const dari = u.ks.map(a => a.tanggal).sort()[0], sampai = u.ks.map(a => a.tanggalAkhir && a.tanggalAkhir > a.tanggal ? a.tanggalAkhir : a.tanggal).sort().pop(), nf = u.ks.reduce((x, a) => x + a.nFoto, 0);
+      return `<tr class="baris-arsip" title="Sudah diekspor ke Google Drive — tidak bisa diubah"><td></td><td style="white-space:nowrap">${S.esc(S.rentangTgl(dari, sampai))}${u.ks.length > 1 ? '<br><small>' + u.ks.length + ' kegiatan digabung</small>' : ''}</td><td style="min-width:260px">${S.esc(u.teks || '')}<br><span class="arsip-lbl">📦 Sudah diekspor ke Drive</span></td><td>${S.esc(u.bidang || '-')}</td><td style="font-size:12.5px">${u.rkNama ? '🎯 ' + S.esc(u.rkNama.length > 90 ? u.rkNama.slice(0, 88) + '…' : u.rkNama) : '-'}</td><td>${nf ? nf + ' foto' : ''}</td><td>🔒</td></tr>`; }).join('');
+    if (arsipT.length) $('rekapInfo').textContent += ' · ' + arsipT.length + ' sudah diekspor (abu-abu)';
     const tb = $('tblKeg');
-    if (!ks.length) { tb.innerHTML = `<tr><td colspan="7"><div class="kosong">Tidak ada kegiatan pada ${twMode ? twNama(ym) : S.namaBulan(ym)}${q || f.value || fr.value ? ' yang cocok dengan saringan' : ''}.<br>Catat kegiatan lewat menu <a href="input.html">Catat Kegiatan</a>.</div></td></tr>`; aturMassal(); renderSaranGab(); return; }
+    if (!ks.length && !arsipT.length) { tb.innerHTML = `<tr><td colspan="7"><div class="kosong">Tidak ada kegiatan pada ${twMode ? twNama(ym) : S.namaBulan(ym)}${q || f.value || fr.value ? ' yang cocok dengan saringan' : ''}.<br>Catat kegiatan lewat menu <a href="input.html">Catat Kegiatan</a>.</div></td></tr>`; aturMassal(); renderSaranGab(); return; }
     tb.innerHTML = unitRekap.map((u, i) => {
       const k = u.ks[0], grup = !!u.gab, pilih = u.ks.every(x => dipilih.has(x.id));
       const rkSama = u.ks.every(x => x.rhkId === k.rhkId) ? rhkById(k.rhkId) : null, rkCampur = !u.ks.every(x => x.rhkId === k.rhkId);
@@ -1187,7 +1195,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
         <td><button type="button" class="rk-pilih${rkSama ? '' : ' kosong-rk'}" data-pilihrk title="${rkSama ? S.esc(rkSama.nama) : ''}">${rkSama ? '🎯 ' + (rhkList.indexOf(rkSama) + 1) + '. ' + S.esc(rkSama.nama.length > 90 ? rkSama.nama.slice(0, 88) + '…' : rkSama.nama) : (rkCampur ? '⚠ RK berbeda-beda — samakan' : '+ Pilih RK')}</button></td>
         <td style="white-space:nowrap">${u.fotoIds.slice(0, grup ? 4 : 3).map(id => `<img class="thumb" data-foto="${id}" alt="Foto bukti">`).join('')}${nf > (grup ? 4 : 3) ? ' +' + (nf - (grup ? 4 : 3)) : ''}</td>
         <td style="white-space:nowrap">${grup ? `<button class="ikon" data-lepasgab title="Lepas gabungan" aria-label="Lepas gabungan">${IK_LEPAS}</button>` : `<button class="ikon" data-edit="${k.id}" title="Ubah tanggal & foto" aria-label="Ubah">${IK_EDIT}</button>`}<button class="ikon hapus" data-hapus title="Hapus" aria-label="Hapus">${IK_HAPUS}</button></td></tr>`;
-    }).join('');
+    }).join('') + htmlArsip;
     renderSaranGab();
     tb.querySelectorAll('img[data-foto]').forEach(async im => { const f = await ambilFoto(im.dataset.foto); if (f) im.src = f.data; });
     aturMassal();
@@ -1303,7 +1311,8 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     try { if (ks.length > 1) await S.hapusBanyakKegiatan(ks); else await S.hapusKegiatan(k); const ids = new Set(ks.map(x => x.id)); kegiatan = kegiatan.filter(x => !ids.has(x.id)); ids.forEach(id => dipilih.delete(id)); renderRekap(); S.toast('Kegiatan dihapus'); } catch (x) { S.toast(x.message); }
   });
   $('btnEkspor').onclick = async () => { const tw = modeRekap() === 'triwulan', ks = tw ? urut(kegiatan.filter(k => twDari(k.tanggal) === twDari(ym + '-01'))) : kegBulan(), nm = tw ? twNama(ym) : S.namaBulan(ym);
-    if (!ks.length) { S.toast('Belum ada kegiatan pada ' + nm); return; } try { await SKPExcel.ekspor(ks, nm); } catch (x) { S.toast(x.message, 5000); } };
+    const ar = arsipKeg.filter(a => tw ? twDari(a.tanggal) === twDari(ym + '-01') : a.tanggal.slice(0, 7) === ym);
+    if (!ks.length && !ar.length) { S.toast('Belum ada kegiatan pada ' + nm); return; } try { await SKPExcel.ekspor(ks.concat(ar), nm); } catch (x) { S.toast(x.message, 5000); } };
 
   /* ---------- Ubah / tambah kegiatan ---------- */
   let edit = null, fotoBaru = [], fotoHapus = [];
@@ -1562,6 +1571,7 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     if (pb) { try { await PB.hapus(pb.kunci); } catch (e) { } perbaikan.delete(pb.kunci); }
     // arsip aman di Drive → hapus kegiatan & foto yang masuk dokumen ini
     const ar = await S.arsipkanKegiatan(g.ks);
+    S.list('arsip').then(a => { arsipKeg = a; }).catch(() => { });   // tampilkan di Rekap & Catat Kegiatan sebagai 'sudah diekspor'
     if (ar.gagalFoto) S.toast(ar.gagalFoto + ' foto belum terhapus dari penyimpanan; tidak memengaruhi arsip', 4000);
     const ids = new Set(g.ks.map(k => k.id)); kegiatan = kegiatan.filter(k => !ids.has(k.id));
     g.ks.forEach(k => { const r = ringkas.find(x => x.tanggal === k.tanggal); if (r) { r.jumlah++; r.foto += (k.fotoIds || []).length; } else ringkas.push({ tanggal: k.tanggal, jumlah: 1, foto: (k.fotoIds || []).length }); });

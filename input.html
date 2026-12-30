@@ -44,6 +44,11 @@
   .ij-chip small { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
   .tgl-chip { position: sticky; top: 4px; z-index: 2; margin: 10px auto; width: max-content; max-width: 90%; background: #fff; color: #54656f; font-size: 12.5px; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
   .info { margin: 10px auto 14px; max-width: 420px; background: #ffeecd; color: #54656f; font-size: 13px; line-height: 1.45; padding: 8px 12px; border-radius: 8px; text-align: center; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+:root .gel.arsip, :root.hal-chat .gel.arsip { background: #e4e7ea !important; box-shadow: none !important; border: 1px dashed #aab4bb !important; border-left: 4px solid #9aa5ad !important; cursor: default; }
+  :root .gel.arsip .isi, :root.hal-chat .gel.arsip .isi { color: #6b7780 !important; }
+  :root .gel.arsip .meta, :root.hal-chat .gel.arsip .meta { color: #7d8890 !important; }
+  :root .gel.arsip .tag, :root.hal-chat .gel.arsip .tag { background: #d3d8dc !important; color: #5f6b73 !important; }
+  .arsip-lbl { display: inline-block; font-size: 11px; font-weight: 700; color: #546e7a; background: #dfe3e6; border-radius: 6px; padding: 1px 6px; margin-bottom: 4px; }
   .gel { position: relative; margin: 2px 0 2px auto; width: fit-content; max-width: min(82%, 520px); background: var(--gel); border-radius: 8px; padding: 6px 8px 8px 9px; box-shadow: 0 1px .5px rgba(11,20,26,.13); cursor: pointer; animation: muncul .18s ease-out; display: flow-root; }
   .gel.ekor { border-top-right-radius: 0; margin-top: 8px; }
   .gel.ekor::after { content: ""; position: absolute; top: 0; right: -8px; border-width: 0 0 10px 8px; border-style: solid; border-color: transparent transparent transparent var(--gel); }
@@ -206,7 +211,7 @@
 <script>
 (function () {
   const S = window.SKP, $ = id => document.getElementById(id);
-  let rhkList = [], kegiatan = [], ijinList = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], berkasBaru = [], editing = null;
+  let rhkList = [], kegiatan = [], arsipList = [], ijinList = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], berkasBaru = [], editing = null;
   const fotoCache = new Map();
 
   let rkPerBidang = {};
@@ -214,7 +219,7 @@
   const simpanPref = () => { try { localStorage.setItem('skp-input-pref', JSON.stringify({ bidang: pilihBidang, rk: rkPerBidang })); } catch (e) { } };
 
   async function muat() {
-    [kegiatan, profil, rhkList, ijinList] = await Promise.all([S.list('kegiatan'), S.profil(), S.list('rhk').catch(() => []), S.list('ijin').catch(() => [])]);
+    [kegiatan, profil, rhkList, ijinList, arsipList] = await Promise.all([S.list('kegiatan'), S.profil(), S.list('rhk').catch(() => []), S.list('ijin').catch(() => []), S.list('arsip').catch(() => [])]);
     rhkList.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
     rhkList.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
     if (!pilihBidang || !S.BIDANG.includes(pilihBidang)) pilihBidang = S.BIDANG.find(b => (profil.unit || '').toLowerCase().includes(b.toLowerCase())) || null;
@@ -295,12 +300,12 @@
   function renderChat() {
     const chat = $('chat');
     const nearBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
-    const list = kegiatan.slice().sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
+    const list = kegiatan.concat(arsipList).sort((a, b) => (a.tanggal + (a.jam || '') + a.dibuat).localeCompare(b.tanggal + (b.jam || '') + b.dibuat));
     const rmap = {}; rhkList.forEach((r, i) => rmap[r.id] = { r, i });
     let html = '<div class="info">📒 Catat kegiatan seperti mengirim pesan WhatsApp. Pilih <b>bidang</b> di atas kolom ketik — kegiatan tiap bidang menjadi satu dokumen Bukti Dukung. Banyak kegiatan sekaligus? Ketuk ikon tabel ▦ di atas untuk impor dari Excel, lampirkan foto atau berkas (PDF, Word, Excel) dengan 📎, foto kamera dengan 📷' + (matchMedia('(pointer:fine)').matches ? ', atau langsung <b>tempel screenshot dengan Ctrl+V</b>' : '') + ', dan ketuk pesan untuk mengubah atau menghapus.</div>';
     let last = null, lastTs = 0;
     // ijin/cuti tampil di linimasa pada tanggal mulainya (data dari tabel "ijin", bukan kegiatan)
-    const show = list.slice(-400).concat(ijinList.filter(ij => !list.length || ij.selesai >= list[Math.max(0, list.length - 400)].tanggal).map(ij => ({ tanggal: ij.mulai, ij })))
+    const show = list.slice(-1500).concat(ijinList.filter(ij => !list.length || ij.selesai >= list[Math.max(0, list.length - 1500)].tanggal).map(ij => ({ tanggal: ij.mulai, ij })))
       .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || (a.ij ? -1 : b.ij ? 1 : 0));
     for (const k of show) {
       let ekor = false;
@@ -309,6 +314,11 @@
         html += `<button type="button" class="ij-chip" data-ijid="${S.esc(k.ij.id)}" style="--ij-bg:${J.bg};--ij-tn:${J.tinta}"><b>${J.label}</b> · ${S.esc(SKPIjin.rentang(k.ij))}${k.ij.ket ? `<small>${S.esc(k.ij.ket)}</small>` : ''}</button>`; continue; }
       else if ((k.dibuat || 0) - lastTs > 5 * 60000) ekor = true;
       lastTs = k.dibuat || 0;
+      if (k.arsip) {   // sudah diekspor ke Drive: abu-abu, hanya dibaca
+        const rentangA = k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? ' · ' + S.esc(S.rentangTgl(k.tanggal, k.tanggalAkhir)) : '';
+        html += `<div class="gel arsip${ekor ? ' ekor' : ''}" data-arsip="1" title="Sudah diekspor ke Google Drive — tidak bisa diubah"><span class="arsip-lbl">📦 Sudah diekspor${rentangA}</span><br>${k.bidang ? `<div class="tag">📁 <span>${S.esc(k.bidang)}</span>${k.rkNama ? '<em>&nbsp;· 🎯 ' + S.esc(k.rkNama.length > 40 ? k.rkNama.slice(0, 38) + '…' : k.rkNama) + '</em>' : ''}</div><br>` : ''}<span class="isi">${S.esc(k.gabung || k.teks || '')}</span><span class="meta">${S.esc(k.jam || '')}${k.nFoto ? ' · ' + k.nFoto + ' foto' : ''}</span></div>`;
+        continue;
+      }
       const rr = k.rhkId && rmap[k.rhkId];
       const tag = k.bidang ? `<div class="tag">📁 <span>${S.esc(k.bidang)}</span>${rr ? `<em>&nbsp;· 🎯 RK ${rr.i + 1}</em>` : ''}</div><br>` : '<div class="tag" style="color:#b26a00;background:#fff3dc">⚠ <span>belum pilih bidang</span></div><br>';
       const nf = (k.fotoIds || []).length;
@@ -338,6 +348,7 @@
     if (e.target.closest('a')) return;   // tautan berkas: biarkan terbuka, jangan buka jendela Ubah
     const im = e.target.closest('img[data-foto]');
     if (im) { $('viewer').querySelector('img').src = im.src; $('viewer').classList.add('on'); return; }
+    if (e.target.closest('.gel.arsip')) { S.toast('Kegiatan ini sudah diekspor ke Google Drive, jadi tidak bisa diubah.', 3000); return; }
     const g = e.target.closest('.gel'); if (g) bukaEdit(g.dataset.id);
   });
   $('viewer').onclick = () => $('viewer').classList.remove('on');

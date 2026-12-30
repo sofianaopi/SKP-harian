@@ -110,8 +110,8 @@
     const X = await lib(); const wb = X.utils.book_new();
     const ks = kegiatan.slice().sort((a, b) => (a.tanggal + (a.jam || '')).localeCompare(b.tanggal + (b.jam || '')));
     const fmt = t => { const [y, m, d] = t.split('-'); return d + '/' + m + '/' + y; };
-    const data = [['Tanggal', 'Jam', 'Bidang', 'Uraian Kegiatan', 'Jumlah Foto', 'Sampai', 'Uraian Gabungan']].concat(ks.map(k => [fmt(k.tanggal), k.jam || '', k.bidang || '', k.teks || '', (k.fotoIds || []).length, k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? fmt(k.tanggalAkhir) : '', k.gabung || '']));
-    const ws = X.utils.aoa_to_sheet(data); ws['!cols'] = [{ wch: 12 }, { wch: 7 }, { wch: 11 }, { wch: 80 }, { wch: 11 }, { wch: 12 }, { wch: 50 }];
+    const data = [['Tanggal', 'Jam', 'Bidang', 'Uraian Kegiatan', 'Jumlah Foto', 'Sampai', 'Uraian Gabungan', 'Status']].concat(ks.map(k => [fmt(k.tanggal), k.jam || '', k.bidang || '', k.teks || '', k.arsip ? (k.nFoto || 0) : (k.fotoIds || []).length, k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? fmt(k.tanggalAkhir) : '', k.gabung || '', k.arsip ? 'Sudah diekspor ke Drive' : '']));
+    const ws = X.utils.aoa_to_sheet(data); ws['!cols'] = [{ wch: 12 }, { wch: 7 }, { wch: 11 }, { wch: 80 }, { wch: 11 }, { wch: 12 }, { wch: 50 }, { wch: 22 }];
     X.utils.book_append_sheet(wb, ws, 'Kegiatan');
     await simpanFile(X, wb, 'Kegiatan_SKP_Harian_' + String(label || 'semua').replace(/[^\w]+/g, '_') + '.xlsx');
   }
