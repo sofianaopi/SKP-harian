@@ -1362,8 +1362,8 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   let judulManual = false;
   function kelompok(ks) {
     const b = $('uBidang').value; const grup = [];
-    // satu dokumen untuk setiap RK di setiap bidang (RK sama dengan IKI berbeda tetap satu dokumen)
-    S.bidangDari(ks.map(k => k.bidang)).filter(x => !b || x === b).forEach(bd => { const kk = urut(ks.filter(k => k.bidang === bd)); if (kk.length) perRk(kk).forEach(x => grup.push({ bidang: bd, rk: x.rk, rks: x.rks, ks: x.ks })); });
+    // satu dokumen untuk setiap RK + IKI di setiap bidang
+    S.bidangDari(ks.map(k => k.bidang)).filter(x => !b || x === b).forEach(bd => { const kk = urut(ks.filter(k => k.bidang === bd)); if (kk.length) perRk(kk).forEach(x => grup.push({ bidang: bd, rk: x.rk, rks: x.rks, ks: x.ks, ikiNo: x.ikiNo || 0 })); });
     return grup;
   }
   /* ---------- Dokumen perbaikan: unduh → perbaiki di Word → unggah kembali sebelum disimpan ke Drive ----------
@@ -1443,13 +1443,13 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
     const grup = kelompok(ks); const tanpa = $('uBidang').value ? 0 : ks.filter(k => !k.bidang).length;
     const kurang = ['nama', 'nip'].filter(f => !profil[f]);
     $('uRingkas').innerHTML = `<b>Periode ${S.esc(p.label)}</b> · ${ks.length} kegiatan · ${ks.reduce((a, k) => a + (k.fotoIds || []).length, 0)} foto · <b>${grup.length} dokumen</b>` +
-      '<br>Satu dokumen untuk setiap RK di setiap bidang — bidang dengan 2 RK menghasilkan 2 dokumen. Nama file: <i>Bidang_RK_Periode</i>. Pasangkan RK di menu <a href="#rekap">Rekap Kegiatan</a>.' +
+      '<br>Satu dokumen untuk setiap RK &amp; IKI di setiap bidang — RK yang punya 2 IKI menghasilkan 2 dokumen (IKI 1 dan IKI 2). Nama file: <i>Bidang_RK_Periode</i> (ditambah <i>_IKI n</i> bila RK punya lebih dari satu IKI). Pasangkan RK di menu <a href="#rekap">Rekap Kegiatan</a>.' +
       '<br>Perlu memperbaiki isi dokumen? <b>⬇ Unduh</b>, perbaiki di Word, lalu <b>⬆ Unggah perbaikan</b> — versi perbaikan itulah yang disimpan ke Drive.' +
       (kurang.length ? `<br><span style="color:#8a5300">⚠ ${kurang.includes('nip') ? 'NIP baru belum diisi admin' : 'Nama belum lengkap'} — <a href="#profil">cek Profil</a>.</span>` : '');
     let html = '';
     if (!grup.length) html = '<div class="kosong">Belum ada kegiatan pada periode ini.<br>Catat lewat menu <a href="input.html">Input</a> dengan memilih bidang.</div>';
-    else html = '<div class="tabel-wrap"><table class="t"><thead><tr><th>Bidang</th><th>RK (1 dokumen)</th><th class="num">Kegiatan</th><th class="num">Foto</th><th></th></tr></thead><tbody>' +
-      grup.map((g, i) => `<tr><td>${S.esc(g.bidang)}</td><td style="font-size:12.5px">${g.rk ? '🎯 ' + S.esc(g.rk.nama.length > 90 ? g.rk.nama.slice(0, 88) + '…' : g.rk.nama) + (g.rks.length > 1 ? ' <span style="color:#2E75B6">(' + g.rks.length + ' IKI)</span>' : '') : '<span style="color:#B45309">⚠ Tanpa RK — RK & IKI kosong</span>'}<div style="color:var(--teks2);font-size:11.5px;margin-top:3px;word-break:break-all"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg> ${S.esc(namaDok(g, p))}</div>${infoGabung(g, p)}${infoPb(g, p, i)}</td><td class="num">${g.ks.length}</td><td class="num">${g.ks.reduce((a, k) => a + (k.fotoIds || []).length, 0)}</td><td style="text-align:right;white-space:nowrap"><button class="btn kecil" data-pratinjau="${i}" type="button" title="Lihat dokumen tanpa mengunduh">👁 Lihat</button> <button class="btn kecil" data-unduh="${i}" type="button" title="${pbDari(g, p) ? 'Unduh versi perbaikan yang terakhir diunggah' : 'Unduh dokumen untuk diperiksa / diperbaiki di Word'}">⬇ Unduh${pbDari(g, p) ? ' perbaikan' : ''}</button> <button class="btn kecil" data-unggahpb="${i}" type="button" title="Unggah dokumen yang sudah diperbaiki di Word">⬆ Unggah perbaikan</button> ${adaDrive() ? `<button class="btn kecil" data-drive="${i}" type="button" style="color:#0b6b3a" title="Simpan dokumen & foto ke Google Drive lalu hapus kegiatan & foto ini dari aplikasi"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan &amp; arsipkan</button>` : ''}</td></tr>`).join('') +
+    else html = '<div class="tabel-wrap"><table class="t"><thead><tr><th>Bidang</th><th>RK &amp; IKI (1 dokumen)</th><th class="num">Kegiatan</th><th class="num">Foto</th><th></th></tr></thead><tbody>' +
+      grup.map((g, i) => `<tr><td>${S.esc(g.bidang)}</td><td style="font-size:12.5px">${g.rk ? '🎯 ' + S.esc(g.rk.nama.length > 90 ? g.rk.nama.slice(0, 88) + '…' : g.rk.nama) + (g.ikiNo ? ' <span style="color:#2E75B6;font-weight:700">· IKI ' + g.ikiNo + '</span>' : '') + (g.rk.indikator ? '<div style="color:var(--teks2);font-size:11.5px;margin-top:2px">IKI: ' + S.esc(g.rk.indikator.length > 90 ? g.rk.indikator.slice(0, 88) + '…' : g.rk.indikator) + '</div>' : '') : '<span style="color:#B45309">⚠ Tanpa RK — RK & IKI kosong</span>'}<div style="color:var(--teks2);font-size:11.5px;margin-top:3px;word-break:break-all"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg> ${S.esc(namaDok(g, p))}</div>${infoGabung(g, p)}${infoPb(g, p, i)}</td><td class="num">${g.ks.length}</td><td class="num">${g.ks.reduce((a, k) => a + (k.fotoIds || []).length, 0)}</td><td style="text-align:right;white-space:nowrap"><button class="btn kecil" data-pratinjau="${i}" type="button" title="Lihat dokumen tanpa mengunduh">👁 Lihat</button> <button class="btn kecil" data-unduh="${i}" type="button" title="${pbDari(g, p) ? 'Unduh versi perbaikan yang terakhir diunggah' : 'Unduh dokumen untuk diperiksa / diperbaiki di Word'}">⬇ Unduh${pbDari(g, p) ? ' perbaikan' : ''}</button> <button class="btn kecil" data-unggahpb="${i}" type="button" title="Unggah dokumen yang sudah diperbaiki di Word">⬆ Unggah perbaikan</button> ${adaDrive() ? `<button class="btn kecil" data-drive="${i}" type="button" style="color:#0b6b3a" title="Simpan dokumen & foto ke Google Drive lalu hapus kegiatan & foto ini dari aplikasi"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan &amp; arsipkan</button>` : ''}</td></tr>`).join('') +
       `</tbody></table></div><div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn utama" type="button" id="btnZip">Unduh semua (${grup.length} dokumen, .zip)</button>${adaDrive() ? `<button class="btn" type="button" id="btnDriveSemua" style="color:#0b6b3a;border-color:#9fd3b5"><svg class="g i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 17l4-4 4 4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg> Simpan semua ke Drive &amp; arsipkan (${grup.length})</button>` : ''}</div>`;
     if (grup.length && adaDrive()) html += `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f1d39a;font-size:13px;color:#7a4b00">ℹ️ Setelah disimpan ke Drive, data di <b>Catat Kegiatan</b> akan dihapus. Data tetap dapat diakses melalui link Drive.</div>`;
     if (tanpa) html += `<p style="font-size:13px;color:#8a5300;margin:12px 0 0">⚠ ${tanpa} kegiatan belum memilih bidang sehingga tidak masuk dokumen. Lengkapi lewat ikon pensil di <a href="#dashboard">Dashboard</a>.</p>`;
@@ -1622,21 +1622,26 @@ try { var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').ma
   const amanNama = t => String(t).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
   /* Kelompokkan kegiatan satu bidang menurut RK (urutan RK, lalu yang belum ber-RK) */
   function perRk(ks) {
-    // RK yang sama (walau IKI-nya berbeda) digabung dalam satu tabel; IKI-nya didaftar bersama
+    // satu dokumen untuk setiap pasangan RK + IKI: RK sama dengan dua IKI → dua dokumen (IKI 1, IKI 2)
     const out = [], idx = new Map();
     rhkList.forEach(r => {
       const kk = ks.filter(k => k.rhkId === r.id); if (!kk.length) return;
-      const kunci = kunciRk(r.nama); let g = idx.get(kunci);
-      if (!g) { g = { rk: r, rks: [], ks: [] }; idx.set(kunci, g); out.push(g); }
+      const kunci = kunciRk(r.nama) + '|' + kunciRk(r.indikator); let g = idx.get(kunci);
+      if (!g) { g = { rk: r, rks: [], ks: [], ikiNo: nomorIki(r) }; idx.set(kunci, g); out.push(g); }
       g.rks.push(r); g.ks.push(...kk);
     });
     out.forEach(g => { const urut = new Map(ks.map((k, i) => [k, i])); g.ks.sort((a, b) => urut.get(a) - urut.get(b)); });
     const sisa = ks.filter(k => !rhkById(k.rhkId)); if (sisa.length) out.push({ rk: null, rks: [], ks: sisa }); return out;
   }
+  /* Nomor IKI dalam satu RK (urutan di menu RK & IKI); 0 bila RK itu hanya punya satu IKI → nama dokumen tetap seperti dulu */
+  function nomorIki(r) {
+    const L = []; rhkList.forEach(x => { if ((x.bidang || '') === (r.bidang || '') && kunciRk(x.nama) === kunciRk(r.nama)) { const t = kunciRk(x.indikator); if (!L.includes(t)) L.push(t); } });
+    return L.length > 1 ? L.indexOf(kunciRk(r.indikator)) + 1 : 0;
+  }
   const ikiGabung = rks => { const L = []; rks.forEach(r => { const t = (r.indikator || '').trim(); if (t && !L.some(x => kunciRk(x) === kunciRk(t))) L.push(t); }); return L.length > 1 ? L.map((t, i) => (i + 1) + '. ' + t).join('\n') : (L[0] || ''); };
   /* Nama file: Bidang_RK_Trw4_2026.docx */
   const bersihFile = (t, n) => String(t || '').replace(/[\\/:*?"<>|#%\n\r\t]+/g, ' ').replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim().slice(0, n).trim();
-  const namaDok = (g, p) => bersihFile(g.bidang, 40) + '_' + bersihFile(g.rk ? g.rk.nama : 'Tanpa RK', 90) + '_' + (p.kode || bersihFile(p.label, 40)) + '.docx';
+  const namaDok = (g, p) => bersihFile(g.bidang, 40) + '_' + bersihFile(g.rk ? g.rk.nama : 'Tanpa RK', 90) + (g.ikiNo ? '_IKI ' + g.ikiNo : '') + '_' + (p.kode || bersihFile(p.label, 40)) + '.docx';
   // satu kegiatan = satu uraian + fotonya; uraian sama digabung, foto tanpa uraian ikut kegiatan sebelumnya
   async function itemsDari(ks) {
     const items = [];
