@@ -1,0 +1,43 @@
+FITUR BERKAS KEGIATAN (PDF, WORD, EXCEL) — CARA PASANG
+=======================================================
+
+Fitur ini menambahkan tombol 📎 di Catat Kegiatan untuk melampirkan berkas PDF, Word, dan Excel.
+Berkas disimpan ke Google Drive. Link-nya ditulis di bawah uraian kegiatan pada dokumen Bukti Dukung
+(tulisan "Lampiran: nama-berkas" yang bisa diklik).
+
+Batas: 25 MB per berkas, maksimal 5 berkas per kegiatan.
+
+Data kegiatan yang sudah ada TIDAK berubah. Tidak ada tabel yang dihapus.
+
+LANGKAH 1 — Database (Supabase)
+  1. Buka Supabase → SQL Editor → New query.
+  2. Salin isi file tambah-berkas.sql, lalu tekan Run.
+  3. Hanya menambah satu kolom baru bernama "berkas" pada tabel kegiatan.
+
+LANGKAH 2 — Apps Script (akun bpskotakendari.26)
+  1. Buka script.google.com, lalu proyek "SKP Harian Drive" / SAKTI.
+  2. Klik "+" di samping Files, pilih Script, beri nama TambahanBerkas.
+  3. Tempel SEMUA isi file google-apps-script/TAMBAHAN-BERKAS.gs.
+  4. Buka Code.gs. Di dalam fungsi doPost, tepat SEBELUM baris
+         throw new Error('Perintah tidak dikenal');
+     tambahkan satu baris:
+         if (req.aksi === 'berkas') return berkasKegiatan_(req, peg, induk);
+     (Di repo sudah ada baris ini. Jika Code.gs di Apps Script memakai nilai asli, JANGAN ganti isi
+     Code.gs dengan file dari GitHub, karena nilai SUPABASE_URL, SUPABASE_ANON_KEY dan FOLDER_INDUK_ID
+     di file GitHub hanya contoh kosong.)
+  5. Klik Save, lalu Deploy → Manage deployments → ikon pensil → Version: New version → Deploy.
+     Alamat web app tidak berubah, jadi tidak perlu mengganti apa pun di aplikasi.
+
+LANGKAH 3 — Unggah aplikasi ke GitHub
+  1. Unggah SEMUA file dari zip ini ke repo sofianaopi/skp-harian (timpa yang lama).
+  2. Tunggu 1–2 menit, lalu buka sikenari.web.id dengan tombol muat ulang.
+
+CATATAN
+  • Paket ini memuat semua perbaikan yang sudah dikerjakan sejak 9 Desember 2026 (ijin/cuti, kalender
+    rentang, analisis kuis, gabung berulang). Jangan mengunggah SAKTI-kembali-awal.zip setelah paket ini.
+  • Fitur ijin/cuti tetap memerlukan tambah-ijin.sql yang dijalankan di Supabase (jika belum).
+  • Pastikan kuota Google Drive akun bpskotakendari.26 masih tersedia.
+  • Coba unggah satu berkas PDF berukuran besar (±20 MB) sebagai uji. Jika gagal, beri tahu saya
+    batas yang bisa diterima Apps Script.
+  • Menghapus kegiatan juga menghapus berkasnya dari Drive. Berkas yang sudah masuk dokumen
+    Bukti Dukung tidak ikut terhapus dari dokumen itu, tetapi link-nya akan rusak jika file dihapus.

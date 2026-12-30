@@ -91,6 +91,14 @@
   #pratinjau.on { display: flex; }
   #pratinjau div { position: relative; flex-shrink: 0; }
   #pratinjau img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block; border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .pt-berkas { display: flex; align-items: center; gap: 6px; max-width: 200px; background: #fff; border-radius: 8px; padding: 7px 26px 7px 10px; box-shadow: 0 1px 2px rgba(0,0,0,.2); font-size: 12.5px; color: #111b21; }
+  .pt-berkas span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
+  .bk-list a { display: block; max-width: 100%; background: #eef5ff; color: #1f4e79; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eberkas { display: flex; flex-direction: column; gap: 6px; }
+  .eberkas div { display: flex; align-items: center; gap: 8px; background: #f0f2f5; border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+  .eberkas div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eberkas button { border: 0; background: #3b4a54; color: #fff; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; }
   #pratinjau button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #3b4a54; color: #fff; font-size: 14px; line-height: 22px; padding: 0; cursor: pointer; }
   .bar { display: flex; align-items: flex-end; gap: 6px; }
   .kolom { flex: 1; display: flex; align-items: flex-end; background: #fff; border-radius: 24px; padding: 3px 4px 3px 12px; min-height: 48px; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
@@ -159,6 +167,7 @@
     <div class="kolom">
       <textarea id="teks" rows="1" placeholder="Ketik kegiatan hari ini…" aria-label="Uraian kegiatan"></textarea>
       <button class="ikon-btn" id="btnLampir" title="Lampirkan foto bukti" aria-label="Lampirkan foto"><svg viewBox="0 0 24 24"><path d="M16.5 6.5v10.6a4.5 4.5 0 0 1-9 0V5.5a3 3 0 0 1 6 0v10.4a1.5 1.5 0 0 1-3 0V6.5H9v9.4a3 3 0 0 0 6 0V5.5a4.5 4.5 0 0 0-9 0v11.6a6 6 0 0 0 12 0V6.5h-1.5z"/></svg></button>
+      <button class="ikon-btn" id="btnBerkas" title="Lampirkan berkas PDF, Word, atau Excel" aria-label="Lampirkan berkas"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 1.5L18.5 8H14zM8 13h8v1.5H8zm0 3h8v1.5H8z"/></svg></button>
       <button class="ikon-btn" id="btnKamera" title="Ambil foto" aria-label="Ambil foto"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.2 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.2L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></button>
     </div>
     <button id="kirim" aria-label="Kirim"><svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg></button>
@@ -166,6 +175,7 @@
   <div id="zonaLepas" aria-hidden="true"><div><svg viewBox="0 0 24 24"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6h-2zm-6 .67 2.59-2.58L17 12.5l-5 5-5-5 1.41-1.41L11 13.67V3h2v10.67z"/></svg><b>Lepaskan foto di sini</b><small>Foto akan dilampirkan ke kegiatan</small></div></div>
   <input type="file" id="fileGaleri" accept="image/*" multiple hidden>
   <input type="file" id="fileKamera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fileBerkas" accept=".pdf,.doc,.docx,.xls,.xlsx" multiple hidden>
 </div>
 
 <div class="lapis" id="lapisTgl"><div class="sheet" role="dialog" aria-label="Tanggal kegiatan">
@@ -183,6 +193,7 @@
   <div id="eRkBox"><label for="eRkBtn">Rencana Kinerja (RK)</label><button type="button" id="eRkBtn" class="e-rk"></button><input type="hidden" id="eRhk">
   <input type="hidden" id="eJml"></div>
   <label>Foto bukti</label><div class="fotoedit" id="eFoto"></div>
+  <label>Berkas (PDF, Word, Excel)</label><div class="eberkas" id="eBerkas"></div>
   <div class="aksi"><button class="b-hapus" id="eHapus">Hapus</button><button class="b-batal" id="eBatal">Batal</button><button class="b-utama" id="eSimpan">Simpan</button></div>
   <div class="aksi" id="konfirmasi" style="display:none"><button class="b-batal" id="kTidak">Tidak jadi</button><button class="b-hapus" id="kYa" style="background:#c62828;color:#fff">Ya, hapus kegiatan ini</button></div>
 </div></div>
@@ -197,7 +208,7 @@
 <script>
 (function () {
   const S = window.SKP, $ = id => document.getElementById(id);
-  let rhkList = [], kegiatan = [], ijinList = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], editing = null;
+  let rhkList = [], kegiatan = [], ijinList = [], profil = {}, pilihBidang = null, tglCatat = null, tglAkhir = null, lampiran = [], berkasBaru = [], editing = null;
   const fotoCache = new Map();
 
   let rkPerBidang = {};
@@ -305,7 +316,7 @@
       const nf = (k.fotoIds || []).length;
       const fotos = nf ? `<div class="fotos n${Math.min(nf, 4) === 4 ? 4 : Math.min(nf, 3)}">${k.fotoIds.slice(0, nf > 4 ? 4 : nf).map(id => `<div class="ph" data-foto="${id}"></div>`).join('')}</div>` : '';
       const rentang = k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? `<div class="tag" style="background:#e7f0fb;color:#1f4e79">📅 ${S.esc(S.rentangTgl(k.tanggal, k.tanggalAkhir))}</div><br>` : '';
-      html += `<div class="gel${ekor ? ' ekor' : ''}" data-id="${k.id}">${fotos}${tag}${rentang}<span class="isi">${S.esc(k.teks || '')}</span><span class="meta">${S.esc(k.jam || '')} ${centang}</span></div>`;
+      html += `<div class="gel${ekor ? ' ekor' : ''}" data-id="${k.id}">${fotos}${tag}${rentang}<span class="isi">${S.esc(k.teks || '')}</span>${bkHtml(k)}<span class="meta">${S.esc(k.jam || '')} ${centang}</span></div>`;
     }
     chat.innerHTML = html;
     chat.querySelectorAll('[data-foto]').forEach(isiFoto);
@@ -313,6 +324,10 @@
     renderChat.done = true;
   }
 
+  function bkHtml(k) {
+    const L = k.berkas || []; if (!L.length) return '';
+    return '<div class="bk-list">' + L.map(b => '<a href="' + S.esc(b.url) + '" target="_blank" rel="noopener">📄 ' + S.esc(b.nama) + '</a>').join('') + '</div>';
+  }
   async function ambilFoto(id) { if (!fotoCache.has(id)) fotoCache.set(id, S.get('foto', id)); return fotoCache.get(id); }
   async function isiFoto(el) {
     const f = await ambilFoto(el.dataset.foto); if (!f) return;
@@ -322,6 +337,7 @@
   }
 
   $('chat').addEventListener('click', e => {
+    if (e.target.closest('a')) return;   // tautan berkas: biarkan terbuka, jangan buka jendela Ubah
     const im = e.target.closest('img[data-foto]');
     if (im) { $('viewer').querySelector('img').src = im.src; $('viewer').classList.add('on'); return; }
     const g = e.target.closest('.gel'); if (g) bukaEdit(g.dataset.id);
@@ -336,6 +352,8 @@
   $('kirim').onclick = kirim;
   $('btnLampir').onclick = () => $('fileGaleri').click();
   $('btnKamera').onclick = () => $('fileKamera').click();
+  $('btnBerkas').onclick = () => $('fileBerkas').click();
+  $('fileBerkas').onchange = async () => { await tambahBerkas($('fileBerkas').files); $('fileBerkas').value = ''; };
   const MAKS_FOTO = 8;
   /* tambah foto dari pilih file, tempel (Ctrl+V), atau seret-lepas */
   async function tambahFoto(files, asal) {
@@ -369,26 +387,52 @@
   window.addEventListener('drop', e => { seretN = 0; zona.classList.remove('on'); if (!e.dataTransfer || !e.dataTransfer.files.length || lembarTerbuka()) return; e.preventDefault(); tambahFoto(e.dataTransfer.files, 'seret'); });
   if (matchMedia('(pointer:fine)').matches) ta.placeholder = 'Ketik kegiatan… (Ctrl+V untuk tempel screenshot)';
   function renderPratinjau(baruDari) {
-    const p = $('pratinjau'); p.classList.toggle('on', lampiran.length > 0); p.innerHTML = '';
+    const p = $('pratinjau'); p.classList.toggle('on', lampiran.length + berkasBaru.length > 0); p.innerHTML = '';
     lampiran.forEach((f, i) => { const d = document.createElement('div'); if (baruDari != null && i >= baruDari) d.className = 'baru'; d.innerHTML = `<img src="${f.data}" alt="Foto ${i + 1}"><button aria-label="Hapus foto ${i + 1}">×</button>`; d.querySelector('button').onclick = () => { lampiran.splice(i, 1); renderPratinjau(); }; p.appendChild(d); });
+    berkasBaru.forEach((b, i) => { const d = document.createElement('div'); d.className = 'pt-berkas'; d.innerHTML = '<span>📄 ' + S.esc(b.nama) + '</span><button aria-label="Hapus berkas">×</button>'; d.querySelector('button').onclick = () => { berkasBaru.splice(i, 1); renderPratinjau(); }; p.appendChild(d); });
     if (lampiran.length) p.insertAdjacentHTML('beforeend', `<small class="pt-jml">${lampiran.length}/${MAKS_FOTO} foto</small>`);
     if (baruDari != null) p.scrollLeft = p.scrollWidth;
+  }
+
+  /* Berkas PDF / Word / Excel: disimpan ke Google Drive saat kegiatan disimpan (lihat kirim) */
+  const MIME_BERKAS = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  const MAKS_BERKAS = 25 * 1024 * 1024, MAKS_BERKAS_KEG = 5;
+  let driveCfgSimpan = null;
+  async function driveUrl() { if (driveCfgSimpan === null) { try { driveCfgSimpan = (await S.get('meta', 'drive')) || {}; } catch (e) { driveCfgSimpan = {}; } } return driveCfgSimpan.url || ''; }
+  async function tambahBerkas(files) {
+    for (const f of [...files]) {
+      const ext = (f.name.split('.').pop() || '').toLowerCase(), mime = MIME_BERKAS[ext];
+      if (!mime) { S.toast('Hanya PDF, Word, dan Excel: ' + f.name); continue; }
+      if (f.size > MAKS_BERKAS) { S.toast(f.name + ' terlalu besar (maksimal 25 MB)'); continue; }
+      if (berkasBaru.length >= MAKS_BERKAS_KEG) { S.toast('Maksimal ' + MAKS_BERKAS_KEG + ' berkas per kegiatan'); break; }
+      berkasBaru.push({ nama: f.name, mime, ukuran: f.size, file: f });
+    }
+    renderPratinjau(); ta.focus();
   }
 
   let sibuk = false;
   async function kirim() {
     const teks = ta.value.trim();
-    if (!teks && !lampiran.length) { ta.focus(); return; }
+    if (!teks && !lampiran.length && !berkasBaru.length) { ta.focus(); return; }
     if (!pilihBidang) { S.toast('Pilih bidang kegiatan dulu (Sosial, Distribusi, Produksi, Nerwilis, IPDS, atau TU)'); const bd = $('bidang'); bd.style.outline = '2px solid #e8a33d'; bd.style.borderRadius = '8px'; setTimeout(() => bd.style.outline = '', 1800); return; }
     if (sibuk) return; sibuk = true; $('kirim').disabled = true;
-    const sb = S.sibuk(lampiran.length ? 'Mengunggah ' + lampiran.length + ' foto…' : 'Menyimpan kegiatan…', lampiran.length ? 0 : 300);
+    const sb = S.sibuk(berkasBaru.length ? 'Mengunggah ' + berkasBaru.length + ' berkas ke Drive…' : lampiran.length ? 'Mengunggah ' + lampiran.length + ' foto…' : 'Menyimpan kegiatan…', (lampiran.length || berkasBaru.length) ? 0 : 300);
     try {
       const now = new Date();
+      const berkas = [];
+      if (berkasBaru.length) {
+        const url = await driveUrl();
+        if (!url) throw new Error('Google Drive belum diatur admin, berkas tidak bisa diunggah');
+        for (const b of berkasBaru) {
+          const r = await S.drive(url, 'berkas', { nama: b.nama, mime: b.mime, tanggal: tglCatat || S.ymd(now), data: await S.blobKeBase64(b.file) });
+          berkas.push({ id: r.id, nama: r.nama || b.nama, url: r.url, ukuran: r.ukuran || b.ukuran });
+        }
+      }
       const fotoIds = [];
       for (const f of lampiran) { const id = 'f' + S.uid(); await S.put('foto', { id, data: f.data, w: f.w, h: f.h }); fotoIds.push(id); fotoCache.set(id, Promise.resolve({ id, data: f.data })); }
-      const k = { id: 'k' + S.uid(), ...(tglAkhir ? { tanggalAkhir: tglAkhir } : {}), tanggal: tglCatat || S.ymd(now), jam: S.pad(now.getHours()) + ':' + S.pad(now.getMinutes()), teks: teks || '(foto bukti)', bidang: ((rkTerpakai() || {}).bidang && S.BIDANG.includes(rkTerpakai().bidang)) ? rkTerpakai().bidang : pilihBidang, jenisId: null, rhkId: (rkTerpakai() || {}).id || null, jumlah: 1, fotoIds, dibuat: Date.now() };
+      const k = { id: 'k' + S.uid(), ...(tglAkhir ? { tanggalAkhir: tglAkhir } : {}), tanggal: tglCatat || S.ymd(now), jam: S.pad(now.getHours()) + ':' + S.pad(now.getMinutes()), teks: teks || (berkas.length ? '(berkas bukti)' : '(foto bukti)'), bidang: ((rkTerpakai() || {}).bidang && S.BIDANG.includes(rkTerpakai().bidang)) ? rkTerpakai().bidang : pilihBidang, jenisId: null, rhkId: (rkTerpakai() || {}).id || null, jumlah: 1, fotoIds, berkas, dibuat: Date.now() };
       await S.put('kegiatan', k);
-      kegiatan.push(k); ta.value = ''; autosize(); lampiran = []; renderPratinjau(); clearTimeout(tundaCocok); rkOto = null; rkSaran = null; rkManual = undefined; renderRkBar();
+      kegiatan.push(k); ta.value = ''; autosize(); lampiran = []; berkasBaru = []; renderPratinjau(); clearTimeout(tundaCocok); rkOto = null; rkSaran = null; rkManual = undefined; renderRkBar();
       $('chat').scrollTop = $('chat').scrollHeight; renderChat(); $('chat').scrollTop = $('chat').scrollHeight; renderSub();
       if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { }
     } catch (e) {
@@ -426,27 +470,37 @@
       ambilFoto(fid).then(f => f && (w.querySelector('img').src = f.data));
       w.querySelector('button').onclick = () => { editing.fotoIds = editing.fotoIds.filter(x => x !== fid); editing._hapusFoto = (editing._hapusFoto || []).concat(fid); w.remove(); };
       ef.appendChild(w); });
+    editing._hapusBerkas = [];
+    const eb = $('eBerkas'); const kosong = () => { eb.innerHTML = '<small style="color:#667781">Tidak ada berkas</small>'; };
+    (k.berkas || []).length ? (eb.innerHTML = '') : kosong();
+    (k.berkas || []).forEach(b => { const w = document.createElement('div'); w.innerHTML = '<span>📄 ' + S.esc(b.nama) + '</span><button aria-label="Hapus berkas">×</button>';
+      w.querySelector('button').onclick = () => { editing.berkas = (editing.berkas || []).filter(x => x.id !== b.id); editing._hapusBerkas.push(b); w.remove(); if (!eb.children.length) kosong(); };
+      eb.appendChild(w); });
     $('konfirmasi').style.display = 'none'; $('lapisEdit').classList.add('on');
   }
   function tampilERk() { const r = rkById($('eRhk').value); $('eRkBtn').innerHTML = r ? '🎯 <b>' + (rhkList.indexOf(r) + 1) + '.</b> ' + S.esc(r.nama) + (r.indikator ? '<div style="font-size:12px;color:#667781;margin-top:3px">IKI: ' + S.esc(r.indikator) + '</div>' : '') : '<span style="color:#667781">— Tanpa RK — ketuk untuk memilih</span>'; }
   const pilihBd = (sel, b) => { if (!b) return; if (![...sel.options].some(o => o.value === b)) sel.add(new Option(b, b)); sel.value = b; };
   $('eRkBtn').onclick = () => SKPPilihRK.buka({ rhkList, bidang: $('eBidang').value, terpilih: $('eRhk').value, onPilih: r => { $('eRhk').value = r ? r.id : ''; if (r) pilihBd($('eBidang'), r.bidang); tampilERk(); } });
+  async function hapusBerkasDrive(b) {   // best effort: berkas yang sudah hilang di Drive tidak menghalangi penyimpanan
+    try { const u = await driveUrl(); if (u && b && b.id) await S.drive(u, 'hapus', { id: b.id }); } catch (e) { }
+  }
   const tutupEdit = () => { $('lapisEdit').classList.remove('on'); editing = null; };
   $('eBatal').onclick = tutupEdit;
   $('lapisEdit').onclick = e => { if (e.target.id === 'lapisEdit') tutupEdit(); };
   $('eSimpan').onclick = async () => {
     if (!editing) return;
     const hapus = editing._hapusFoto || []; delete editing._hapusFoto;
-    Object.assign(editing, { teks: $('eTeks').value.trim() || '(foto bukti)', tanggal: $('eTgl').value || editing.tanggal, ...(($('eTglAkhir').value || editing.tanggalAkhir !== undefined) ? { tanggalAkhir: $('eTglAkhir').value > ($('eTgl').value || editing.tanggal) ? $('eTglAkhir').value : null } : {}), jam: $('eJam').value, bidang: $('eBidang').value || null, rhkId: $('eRhk').value || null, jumlah: Math.max(1, parseInt($('eJml').value) || 1) });
+    const hapusB = editing._hapusBerkas || []; delete editing._hapusBerkas;
+    Object.assign(editing, { teks: $('eTeks').value.trim() || ((editing.berkas || []).length ? '(berkas bukti)' : '(foto bukti)'), tanggal: $('eTgl').value || editing.tanggal, ...(($('eTglAkhir').value || editing.tanggalAkhir !== undefined) ? { tanggalAkhir: $('eTglAkhir').value > ($('eTgl').value || editing.tanggal) ? $('eTglAkhir').value : null } : {}), jam: $('eJam').value, bidang: $('eBidang').value || null, rhkId: $('eRhk').value || null, jumlah: Math.max(1, parseInt($('eJml').value) || 1) });
     const sb = S.sibuk('Menyimpan perubahan…');
-    try { await S.put('kegiatan', editing); for (const f of hapus) await S.del('foto', f); const i = kegiatan.findIndex(x => x.id === editing.id); kegiatan[i] = editing; tutupEdit(); renderChat(); renderSub(); S.toast('Kegiatan diperbarui'); }
+    try { await S.put('kegiatan', editing); for (const f of hapus) await S.del('foto', f); for (const b of hapusB) await hapusBerkasDrive(b); const i = kegiatan.findIndex(x => x.id === editing.id); kegiatan[i] = editing; tutupEdit(); renderChat(); renderSub(); S.toast('Kegiatan diperbarui'); }
     catch (e) { S.toast('Gagal menyimpan'); } finally { sb.selesai(); }
   };
   $('eHapus').onclick = () => { $('konfirmasi').style.display = 'flex'; };
   $('kTidak').onclick = () => { $('konfirmasi').style.display = 'none'; };
   $('kYa').onclick = async () => {
     const k = kegiatan.find(x => x.id === editing.id);
-    try { await S.hapusKegiatan(k); kegiatan = kegiatan.filter(x => x.id !== k.id); tutupEdit(); renderChat(); renderSub(); S.toast('Kegiatan dihapus'); } catch (e) { S.toast('Gagal menghapus'); }
+    try { for (const b of (k.berkas || [])) await hapusBerkasDrive(b); await S.hapusKegiatan(k); kegiatan = kegiatan.filter(x => x.id !== k.id); tutupEdit(); renderChat(); renderSub(); S.toast('Kegiatan dihapus'); } catch (e) { S.toast('Gagal menghapus'); }
   };
 
   /* Pasang ke HP (PWA) */

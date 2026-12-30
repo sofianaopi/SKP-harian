@@ -306,21 +306,31 @@
     const a = Math.max(d.lastIndexOf('<w:tr>', i), d.lastIndexOf('<w:tr ', i)); const b = d.indexOf('</w:tr>', i);
     return a < 0 || b < 0 ? null : d.slice(a, b + 7);
   }
+  /* Tautan berkas lampiran (PDF/Word/Excel di Google Drive): satu paragraf per berkas, ditulis di bawah uraian.
+     tambahLink(url) mendaftarkan hubungan hyperlink dan mengembalikan rId. */
+  function lampiranXml(berkas, tambahLink) {
+    return (berkas || []).filter(b => b && b.url).map(b => {
+      const rId = tambahLink(b.url);
+      return '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">Lampiran: </w:t></w:r><w:hyperlink r:id="' + rId + '" w:history="1"><w:r><w:rPr><w:color w:val="0563C1"/><w:sz w:val="18"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">' + x(b.nama || 'berkas') + '</w:t></w:r></w:hyperlink></w:p>';
+    }).join('');
+  }
+  const SPASI_FOTO = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:p>';
+  const TANPA_FOTO = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t>(tidak ada foto)</w:t></w:r></w:p>';
   /* Baris uraian + baris foto untuk daftar kegiatan (dipakai buktiDukung & gabungBukti).
      mulai = nomor urut pertama; tambahFoto(f) mengembalikan rId gambar yang sudah didaftarkan. */
-  function barisKegiatan(rowU, rowF, items, mulai, tambahFoto) {
+  function barisKegiatan(rowU, rowF, items, mulai, tambahFoto, tambahLink) {
     const EMU = 914400, maxW = 4.6 * EMU, maxH = 3.0 * EMU;
     return (items.length ? items : [{ teks: '-', fotos: [] }]).map((it, i) => {
       const u = rowU.replace('{{NO}}. ', items.length ? (mulai + i) + '. ' : '').replace('{{URAIAN}}', x(it.teks));
       const pf = paraDengan(rowF, '\\{\\{FOTO\\}\\}');
-      let fx = '';
+      const lk = lampiranXml(it.berkas, tambahLink);
+      let fo = '';
       (it.fotos || []).forEach((f, j) => {
         const rId = tambahFoto(f);
         const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
-        fx += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
+        fo += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
       });
-      if (fx) fx += '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:p>';
-      else fx = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t>(tidak ada foto)</w:t></w:r></w:p>';
+      const fx = (lk || fo) ? lk + fo + SPASI_FOTO : TANPA_FOTO;
       const rf = (it.fotos || []).length > 1 ? rowF.replace(/<w:cantSplit\/>/g, '') : rowF;
       return u + rf.replace(pf, fx);
     }).join('');
@@ -363,7 +373,8 @@
     // nomor objek gambar baru di atas nomor tertinggi yang sudah ada
     let maks = 0; for (const m of doc.matchAll(/<(?:wp:docPr|pic:cNvPr|wps:cNvPr) [^>]*id="(\d+)"/g)) maks = Math.max(maks, Number(m[1]));
     idDasar = maks + 10;
-    const cap = Date.now().toString(36); let nFoto = 0; const media = [];
+    const cap = Date.now().toString(36); let nFoto = 0, nLink = 0; const media = [];
+    const tambahLink = url => { nLink++; const rId = 'rIdGLnk' + cap + '_' + nLink; rels = rels.replace('</Relationships>', '<Relationship Id="' + rId + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + x(url).replace(/"/g, '&quot;') + '" TargetMode="External"/></Relationships>'); return rId; };
     const tambahFoto = f => {
       nFoto++; const rId = 'rIdG' + cap + '_' + nFoto, name = 'gabung_' + cap + '_' + nFoto + '.jpeg';
       media.push({ name: 'word/media/' + name, data: dataUrlBytes(f.data) });
@@ -388,12 +399,12 @@
     o.bagian.forEach(bg => {
       const k = kunciIki(bg.iki);
       const t = tabel.find(t => k ? t.ikis.includes(k) : !t.ikis.length);
-      if (t) { sisip.push({ pos: t.b - '</w:tbl>'.length, xml: barisKegiatan(rowU, rowF, bg.items, t.no + 1, tambahFoto) }); t.no += bg.items.length; masuk.push(bg.iki); }
+      if (t) { sisip.push({ pos: t.b - '</w:tbl>'.length, xml: barisKegiatan(rowU, rowF, bg.items, t.no + 1, tambahFoto, tambahLink) }); t.no += bg.items.length; masuk.push(bg.iki); }
       else {
         let d = salinBlok(blokT, idDasar + 2000 + 1000 * halamanBaru.length);
         d = d.replace('{{JUDUL}}', x(o.judul)).replace('{{NAMA}}', x(o.nama)).replace('{{NIP}}', x(o.nip)).replace('{{RK}}', xBaris(o.rk || '')).replace('{{IKI}}', xBaris(bg.iki || ''));
         const ru = barisDengan(d, '{{URAIAN}}'), rf = barisDengan(d, '{{FOTO}}');
-        d = d.replace(rf, '').replace(ru, barisKegiatan(ru, rf, bg.items, 1, tambahFoto));
+        d = d.replace(rf, '').replace(ru, barisKegiatan(ru, rf, bg.items, 1, tambahFoto, tambahLink));
         halamanBaru.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + d); baru.push(bg.iki);
       }
     });
@@ -505,7 +516,8 @@
     const bagian = o.bagian && o.bagian.length ? o.bagian : [{ rk: o.rk, iki: o.iki, uraian: o.uraian || [], fotos: o.fotos || [] }];
     const i0 = asli.indexOf('<w:body>') + 8, i1 = asli.lastIndexOf('<w:sectPr');
     const blokAsli = asli.slice(i0, i1);
-    const media = []; const EMU = 914400; const maxW = 4.6 * EMU, maxH = 3.0 * EMU; let nFoto = 0;
+    const media = []; const EMU = 914400; const maxW = 4.6 * EMU, maxH = 3.0 * EMU; let nFoto = 0, nLink = 0;
+    const tambahLink = url => { nLink++; const rId = 'rIdLnk' + nLink; rels = rels.replace('</Relationships>', '<Relationship Id="' + rId + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + x(url).replace(/"/g, '&quot;') + '" TargetMode="External"/></Relationships>'); return rId; };
     const blok = bagian.map((bg, bi) => {
       let d = blokAsli;
       if (bi > 0) {   // salinan: nomor objek gambar unik & tanpa bookmark ganda
@@ -523,16 +535,16 @@
         const isi = (items.length ? items : [{ teks: '-', fotos: [] }]).map((it, i) => {
           let u = rowU.replace('{{NO}}. ', items.length ? (i + 1) + '. ' : '').replace('{{URAIAN}}', x(it.teks));
           const pf = paraDengan(rowF, '\\{\\{FOTO\\}\\}');
-          let fx = '';
+          const lk = lampiranXml(it.berkas, tambahLink);
+          let fo = '';
           (it.fotos || []).forEach((f, j) => {
             nFoto++; const rId = 'rIdFoto' + nFoto, name = 'bukti_foto' + nFoto + '.jpeg';
             media.push({ name: 'word/media/' + name, data: dataUrlBytes(f.data) });
             rels = rels.replace('</Relationships>', `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/></Relationships>`);
             const ratio = (f.w && f.h) ? f.w / f.h : 4 / 3; let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
-            fx += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
+            fo += `<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="${j ? 60 : 120}"/><w:jc w:val="center"/></w:pPr>${imgNs(rId, Math.round(w), Math.round(h))}</w:p>`;
           });
-          if (fx) fx += '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="60"/><w:jc w:val="center"/></w:pPr></w:p>';
-          else fx = '<w:p><w:pPr><w:pStyle w:val="TableParagraph"/><w:spacing w:before="120" w:after="120"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t>(tidak ada foto)</w:t></w:r></w:p>';
+          const fx = (lk || fo) ? lk + fo + SPASI_FOTO : TANPA_FOTO;
           // beberapa foto: baris foto boleh terpotong antarhalaman agar tidak menyisakan halaman kosong
           const rf = (it.fotos || []).length > 1 ? rowF.replace(/<w:cantSplit\/>/g, '') : rowF;
           return u + rf.replace(pf, fx);

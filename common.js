@@ -28,9 +28,17 @@
   }
 
   /* ---------- Pemetaan baris database <-> objek aplikasi ---------- */
-  const keK = r => ({ id: r.id, tanggal: r.tanggal, jam: r.jam || '', teks: r.teks || '', bidang: r.bidang || null, jenisId: r.jenis_id || null, rhkId: r.rk_id || null, jumlah: r.jumlah || 1, fotoIds: Array.isArray(r.foto) ? r.foto : [], dibuat: Number(r.dibuat) || 0, gabung: r.gabung === undefined ? undefined : (r.gabung || null), tanggalAkhir: r.tanggal_akhir === undefined ? undefined : (r.tanggal_akhir || null) });
+  const keK = r => ({ id: r.id, tanggal: r.tanggal, jam: r.jam || '', teks: r.teks || '', bidang: r.bidang || null, jenisId: r.jenis_id || null, rhkId: r.rk_id || null, jumlah: r.jumlah || 1, fotoIds: Array.isArray(r.foto) ? r.foto : [], dibuat: Number(r.dibuat) || 0, gabung: r.gabung === undefined ? undefined : (r.gabung || null), tanggalAkhir: r.tanggal_akhir === undefined ? undefined : (r.tanggal_akhir || null), berkas: Array.isArray(r.berkas) ? r.berkas : [] });
+  /* simpan kegiatan; bila kolom berkas belum dibuat di database dan tidak ada berkas, kirim tanpa kolom itu */
+  const simpanKeg = async (c, arr) => {
+    const r = await c.from('kegiatan').upsert(arr);
+    if (!r.error || !/berkas/i.test(r.error.message || '')) return r;
+    if (arr.some(x => x.berkas && x.berkas.length)) throw new Error('Kolom berkas belum ada di database. Jalankan tambah-berkas.sql di Supabase terlebih dahulu.');
+    return c.from('kegiatan').upsert(arr.map(({ berkas, ...t }) => t));
+  };
   const dariK = k => { const o = { id: k.id, user_id: uid, tanggal: k.tanggal, jam: k.jam || null, teks: k.teks || '', bidang: k.bidang || null, jenis_id: k.jenisId || null, rk_id: k.rhkId || null, jumlah: Math.max(1, parseInt(k.jumlah) || 1), foto: k.fotoIds || [], dibuat: k.dibuat || Date.now() };
     if (k.gabung !== undefined) o.gabung = k.gabung || null;   // kolom baru: hanya dikirim bila sudah dipakai
+    if (Array.isArray(k.berkas)) o.berkas = k.berkas;          // berkas PDF/Word/Excel (kolom jsonb, lihat tambah-berkas.sql)
     if (k.tanggalAkhir !== undefined) o.tanggal_akhir = k.tanggalAkhir && k.tanggalAkhir > k.tanggal ? k.tanggalAkhir : null;
     return o; };
   const keR = r => ({ id: r.id, bidang: r.bidang || null, nama: r.nama || '', indikator: r.indikator || '', satuan: r.satuan || '', target: Number(r.target) || 0, targetBulan: r.target_bulan || {}, urutan: r.urutan || 0, bersama: !!r.bersama });
@@ -88,7 +96,7 @@
     async put(s, o) {
       const c = client();
       if (s === 'foto') { cek(await c.storage.from(BUCKET).upload(fotoPath(o.id), dataUrlKeBlob(o.data), { upsert: true, contentType: 'image/jpeg' }), 'Gagal mengunggah foto'); return o; }
-      if (s === 'kegiatan') cek(await c.from('kegiatan').upsert(dariK(o)), 'Gagal menyimpan kegiatan');
+      if (s === 'kegiatan') cek(await simpanKeg(c, [dariK(o)]), 'Gagal menyimpan kegiatan');
       else if (s === 'rhk') cek(await c.from('rk').upsert(dariR(o)), 'Gagal menyimpan RK');
       else if (s === 'dinas') cek(await c.from('laporan_dinas').upsert(dariL(o)), 'Gagal menyimpan laporan');
       else if (s === 'ijin') { const r = await c.from('ijin').upsert({ id: o.id, user_id: uid, jenis: o.jenis, mulai: o.mulai, selesai: o.selesai && o.selesai >= o.mulai ? o.selesai : o.mulai, ket: (o.ket || '').trim() || null });
@@ -103,7 +111,7 @@
       if (s !== 'kegiatan' && s !== 'rhk') throw new Error('putBanyak hanya untuk kegiatan/RK');
       const c = client(); const tabel = s === 'rhk' ? 'rk' : 'kegiatan', peta = s === 'rhk' ? dariR : dariK;
       for (let i = 0; i < arr.length; i += 200) {
-        cek(await c.from(tabel).upsert(arr.slice(i, i + 200).map(peta)), 'Gagal menyimpan ' + (s === 'rhk' ? 'RK' : 'kegiatan'));
+        cek(await (s === 'rhk' ? c.from(tabel).upsert(arr.slice(i, i + 200).map(peta)) : simpanKeg(c, arr.slice(i, i + 200).map(peta))), 'Gagal menyimpan ' + (s === 'rhk' ? 'RK' : 'kegiatan'));
         if (progres) progres(Math.min(arr.length, i + 200), arr.length);
       }
       notify();

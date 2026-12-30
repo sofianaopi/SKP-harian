@@ -612,3 +612,7 @@ create policy ijin_milik_sendiri on public.ijin for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists ijin_baca_pimpinan on public.ijin;
 create policy ijin_baca_pimpinan on public.ijin for select to authenticated using (public.is_pimpinan() or public.is_admin());
+
+
+-- ---- Tambahan: berkas kegiatan (PDF, Word, Excel) ----
+alter table public.kegiatan add column if not exists berkas jsonb not null default '[]'::jsonb;
